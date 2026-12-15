@@ -1,13 +1,16 @@
+import { LIGHT_THEME } from "@/theme/tokens";
 import { StyleSheet } from "react-native";
 
 export const colors = {
-  background: "#1e1e3f",
-  header: "#242444",
-  surface: "#2a2a4a",
-  primary: "#4fc3f7",
-  text: "#ffffff",
-  textSecondary: "#a0a0b0",
-  alert: "#ff5252",
+  background: LIGHT_THEME.colors.background,
+  header: LIGHT_THEME.colors.surface,
+  surface: LIGHT_THEME.colors.surface,
+  card: LIGHT_THEME.colors.card,
+  primary: LIGHT_THEME.colors.primary,
+  text: LIGHT_THEME.colors.text,
+  textSecondary: LIGHT_THEME.colors.textSecondary,
+  alert: LIGHT_THEME.colors.danger,
+  success: LIGHT_THEME.colors.success,
 };
 
 export const globalStyles = StyleSheet.create({

@@ -1,32 +1,56 @@
-import { Meal } from "@/storage/meals";
-import { StyleSheet, Text, View } from "react-native";
+import { useAppTheme } from "@/theme/ThemeContext";
+import { RADII } from "@/theme/tokens";
+import type { Meal } from "@/types/meal";
+import { router } from "expo-router";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MealItem from "./MealItem";
 
 type RecentMealsProps = {
   meals: Meal[];
-  onDelete: () => void;
+  onChange: () => void;
 };
 
-export default function RecentMeals({ meals, onDelete }: RecentMealsProps) {
+export default function RecentMeals({ meals, onChange }: RecentMealsProps) {
+  const { theme } = useAppTheme();
+
   return (
-    <View style={{ marginTop: 30 }}>
-      <Text style={styles.sectionTitle}>Recent Meals</Text>
+    <View style={styles.section}>
+      <View style={styles.headerRow}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          Recent Meals Today
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.navigate("/meals")}
+          accessibilityRole="button"
+          accessibilityLabel="View full food diary"
+        >
+          <Text style={[styles.seeAll, { color: theme.colors.primary }]}>
+            See Diary
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {meals.length === 0 ? (
-        <Text style={styles.empty}>No meals logged yet.</Text>
+        <View
+          style={[
+            styles.emptyCard,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.empty, { color: theme.colors.textSecondary }]}
+          >
+            No meals logged today yet. Tap Add Meal to log your first meal.
+          </Text>
+        </View>
       ) : (
         meals
           .slice(0, 5)
           .map((meal) => (
-            <MealItem
-              key={meal.id}
-              id={meal.id}
-              name={meal.name}
-              calories={meal.calories}
-              protein={meal.protein}
-              carbs={meal.carbs}
-              fat={meal.fat}
-              onDelete={onDelete}
-            />
+            <MealItem key={meal.id} meal={meal} onChange={onChange} />
           ))
       )}
     </View>
@@ -34,14 +58,30 @@ export default function RecentMeals({ meals, onDelete }: RecentMealsProps) {
 }
 
 const styles = StyleSheet.create({
+  section: {
+    marginTop: 22,
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  seeAll: {
+    fontSize: 13,
     fontWeight: "600",
-    color: "#ffffff",
-    marginBottom: 16,
+  },
+  emptyCard: {
+    borderRadius: RADII.md,
+    padding: 16,
+    borderWidth: 1,
   },
   empty: {
-    color: "#a0a0b0",
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
   },
 });

@@ -1,93 +1,416 @@
+import { NUTRITION_LIMITS } from "@/constants/nutrition";
+import { getLocalDateKey, sortMealsNewestFirst } from "@/services/nutrition";
+import type {
+  CreateMealInput,
+  Meal,
+  MealCategory,
+  UpdateMealInput,
+} from "@/types/meal";
+import { isValidMealCategory, roundNutritionValue } from "@/utils/validation";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const MEALS_STORAGE_KEY = "meals";
+export const MEALS_STORAGE_KEY = "meals";
 
-export type Meal = {
-  id: string;
+const FALLBACK_LEGACY_TIMESTAMP = new Date(0).toISOString();
+
+let storageQueue: Promise<void> = Promise.resolve();
+
+function runSerialized<T>(operation: () => Promise<T>): Promise<T> {
+  const next = storageQueue.then(operation, operation);
+  storageQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
+function generateMealId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function isNonNegativeFinite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function parseIsoTimestamp(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) {
+    return null;
+  }
+  const timestamp = Date.parse(value);
+  if (Number.isNaN(timestamp)) {
+    return null;
+  }
+  return new Date(timestamp).toISOString();
+}
+
+function extractTimestampFromLegacyId(id: string): string | null {
+  const dashIndex = id.indexOf("-");
+  if (dashIndex <= 0) {
+    return null;
+  }
+  const prefix = id.slice(0, dashIndex);
+  if (!/^\d{10,15}$/.test(prefix)) {
+    return null;
+  }
+  const ms = Number(prefix);
+  if (!Number.isFinite(ms) || ms <= 0 || ms > Date.now() + 86_400_000) {
+    return null;
+  }
+  return new Date(ms).toISOString();
+}
+
+function migrateMealRecord(
+  raw: unknown,
+): { meal: Meal; migrated: boolean } | null {
+  if (typeof raw !== "object" || raw === null) {
+    return null;
+  }
+
+  const record = raw as Record<string, unknown>;
+
+  if (typeof record.name !== "string" || !record.name.trim()) {
+    return null;
+  }
+  if (
+    !isNonNegativeFinite(record.calories) ||
+    !isNonNegativeFinite(record.protein) ||
+    !isNonNegativeFinite(record.carbs) ||
+    !isNonNegativeFinite(record.fat)
+  ) {
+    return null;
+  }
+
+  let migrated = false;
+
+  let id: string;
+  if (typeof record.id === "string" && record.id.trim().length > 0) {
+    id = record.id;
+  } else {
+    id = generateMealId();
+    migrated = true;
+  }
+
+  let category: MealCategory;
+  if (isValidMealCategory(record.category)) {
+    category = record.category;
+  } else {
+    category = "snacks";
+    migrated = true;
+  }
+
+  let createdAt = parseIsoTimestamp(record.createdAt);
+  if (!createdAt) {
+    createdAt = extractTimestampFromLegacyId(id) ?? FALLBACK_LEGACY_TIMESTAMP;
+    migrated = true;
+  }
+
+  let updatedAt = parseIsoTimestamp(record.updatedAt);
+  if (!updatedAt) {
+    updatedAt = createdAt;
+    migrated = true;
+  }
+
+  let mealDate: string;
+  if (
+    typeof record.mealDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(record.mealDate)
+  ) {
+    mealDate = record.mealDate;
+  } else {
+    mealDate = getLocalDateKey(createdAt);
+    migrated = true;
+  }
+
+  const notes =
+    typeof record.notes === "string" && record.notes.trim()
+      ? record.notes.trim().slice(0, NUTRITION_LIMITS.maxNotesLength)
+      : undefined;
+
+  const isFavorite =
+    typeof record.isFavorite === "boolean" ? record.isFavorite : false;
+
+  return {
+    meal: {
+      id,
+      name: record.name.trim().slice(0, NUTRITION_LIMITS.maxNameLength),
+      calories: roundNutritionValue(record.calories),
+      protein: roundNutritionValue(record.protein),
+      carbs: roundNutritionValue(record.carbs),
+      fat: roundNutritionValue(record.fat),
+      category,
+      createdAt,
+      updatedAt,
+      mealDate,
+      notes,
+      isFavorite,
+    },
+    migrated,
+  };
+}
+
+function validateMealValues(input: {
   name: string;
   calories: number;
   protein: number;
   carbs: number;
   fat: number;
-};
-
-type StoredMeal = Omit<Meal, "id"> & { id?: string };
-
-function isMeal(value: unknown): value is StoredMeal {
-  if (typeof value !== "object" || value === null) {
-    return false;
+  category: MealCategory;
+}): void {
+  const trimmedName = input.name.trim();
+  if (!trimmedName) {
+    throw new Error("Meal name cannot be empty.");
   }
-
-  return (
-    (!("id" in value) || typeof value.id === "string") &&
-    "name" in value &&
-    typeof value.name === "string" &&
-    "calories" in value &&
-    typeof value.calories === "number" &&
-    Number.isFinite(value.calories) &&
-    "protein" in value &&
-    typeof value.protein === "number" &&
-    Number.isFinite(value.protein) &&
-    "carbs" in value &&
-    typeof value.carbs === "number" &&
-    Number.isFinite(value.carbs) &&
-    "fat" in value &&
-    typeof value.fat === "number" &&
-    Number.isFinite(value.fat)
-  );
+  if (trimmedName.length > NUTRITION_LIMITS.maxNameLength) {
+    throw new Error(
+      `Meal name cannot exceed ${NUTRITION_LIMITS.maxNameLength} characters.`,
+    );
+  }
+  if (
+    !isNonNegativeFinite(input.calories) ||
+    input.calories > NUTRITION_LIMITS.maxCalories
+  ) {
+    throw new Error("Calories must be a valid non-negative number.");
+  }
+  if (
+    !isNonNegativeFinite(input.protein) ||
+    input.protein > NUTRITION_LIMITS.maxMacroGrams ||
+    !isNonNegativeFinite(input.carbs) ||
+    input.carbs > NUTRITION_LIMITS.maxMacroGrams ||
+    !isNonNegativeFinite(input.fat) ||
+    input.fat > NUTRITION_LIMITS.maxMacroGrams
+  ) {
+    throw new Error("Macronutrients must be valid non-negative numbers.");
+  }
+  if (!isValidMealCategory(input.category)) {
+    throw new Error("Invalid meal category.");
+  }
 }
 
-export async function getMeals(): Promise<Meal[]> {
+async function readAndMigrateMealsUnsafe(): Promise<Meal[]> {
   const storedMeals = await AsyncStorage.getItem(MEALS_STORAGE_KEY);
   if (storedMeals === null) {
     return [];
   }
 
-  const parsed: unknown = JSON.parse(storedMeals);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(storedMeals);
+  } catch {
+    console.warn("Stored meal data could not be parsed as JSON.");
+    return [];
+  }
+
   if (!Array.isArray(parsed)) {
-    throw new Error("Stored meal data is invalid.");
+    console.warn("Stored meal data is not an array.");
+    return [];
   }
 
-  const storedMealsList: StoredMeal[] = [];
-  for (const value of parsed) {
-    if (!isMeal(value)) {
-      throw new Error("Stored meal data is invalid.");
+  const meals: Meal[] = [];
+  let needsPersistence = false;
+  let skippedCount = 0;
+
+  for (const item of parsed) {
+    const result = migrateMealRecord(item);
+    if (!result) {
+      skippedCount += 1;
+      continue;
     }
-    storedMealsList.push(value);
+    if (result.migrated) {
+      needsPersistence = true;
+    }
+    meals.push(result.meal);
   }
 
-  const meals = storedMealsList.map((meal) => ({
-    ...meal,
-    id: meal.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  }));
+  if (skippedCount > 0) {
+    console.warn(
+      `Skipped ${skippedCount} malformed meal record(s) during load.`,
+    );
+  }
 
-  if (storedMealsList.some((meal) => meal.id === undefined)) {
+  if (needsPersistence && skippedCount === 0) {
     await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(meals));
   }
 
   return meals;
 }
 
-export async function addMeal(meal: Omit<Meal, "id">): Promise<void> {
-  const meals = await getMeals();
-  await AsyncStorage.setItem(
-    MEALS_STORAGE_KEY,
-    JSON.stringify([
-      ...meals,
-      {
-        ...meal,
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      },
-    ]),
-  );
+export async function getMeals(): Promise<Meal[]> {
+  return runSerialized(async () => {
+    const meals = await readAndMigrateMealsUnsafe();
+    return sortMealsNewestFirst(meals);
+  });
 }
 
-export const deleteMeal = async (id: string): Promise<void> => {
+export async function getMealById(id: string): Promise<Meal | null> {
   const meals = await getMeals();
-  const filtered = meals.filter((meal) => meal.id !== id);
-  await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(filtered));
-};
+  return meals.find((meal) => meal.id === id) ?? null;
+}
 
-export const clearAllMeals = async (): Promise<void> => {
-  await AsyncStorage.removeItem(MEALS_STORAGE_KEY);
-};
+export async function getMealsByDate(date: Date = new Date()): Promise<Meal[]> {
+  const targetKey = getLocalDateKey(date);
+  const meals = await getMeals();
+  return meals.filter((meal) => getLocalDateKey(meal.createdAt) === targetKey);
+}
+
+export async function getHistoricalMeals(
+  referenceDate: Date = new Date(),
+): Promise<Meal[]> {
+  const todayKey = getLocalDateKey(referenceDate);
+  const meals = await getMeals();
+  return meals.filter((meal) => getLocalDateKey(meal.createdAt) !== todayKey);
+}
+
+export async function getFavoriteMeals(): Promise<Meal[]> {
+  const meals = await getMeals();
+  const seen = new Set<string>();
+  const favorites: Meal[] = [];
+  for (const meal of meals) {
+    if (!meal.isFavorite) continue;
+    const dedupeKey = `${meal.name.toLowerCase()}::${meal.calories}`;
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
+      favorites.push(meal);
+    }
+  }
+  return favorites;
+}
+
+export async function addMeal(input: CreateMealInput): Promise<Meal> {
+  validateMealValues(input);
+
+  return runSerialized(async () => {
+    const meals = await readAndMigrateMealsUnsafe();
+    const nowIso = parseIsoTimestamp(input.createdAt) ?? new Date().toISOString();
+    const trimmedNotes = input.notes?.trim();
+
+    const newMeal: Meal = {
+      id: generateMealId(),
+      name: input.name.trim(),
+      calories: roundNutritionValue(input.calories),
+      protein: roundNutritionValue(input.protein),
+      carbs: roundNutritionValue(input.carbs),
+      fat: roundNutritionValue(input.fat),
+      category: input.category,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      mealDate: getLocalDateKey(nowIso),
+      notes: trimmedNotes
+        ? trimmedNotes.slice(0, NUTRITION_LIMITS.maxNotesLength)
+        : undefined,
+      isFavorite: Boolean(input.isFavorite),
+    };
+
+    const nextMeals = [newMeal, ...meals];
+    await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(nextMeals));
+    return newMeal;
+  });
+}
+
+export async function updateMeal(
+  id: string,
+  updates: UpdateMealInput,
+): Promise<Meal> {
+  return runSerialized(async () => {
+    const meals = await readAndMigrateMealsUnsafe();
+    const index = meals.findIndex((meal) => meal.id === id);
+    if (index === -1) {
+      throw new Error("Meal not found.");
+    }
+
+    const existing = meals[index];
+    const nextCreatedAt =
+      updates.createdAt !== undefined
+        ? (parseIsoTimestamp(updates.createdAt) ?? existing.createdAt)
+        : existing.createdAt;
+
+    const merged = {
+      name: updates.name !== undefined ? updates.name : existing.name,
+      calories:
+        updates.calories !== undefined ? updates.calories : existing.calories,
+      protein:
+        updates.protein !== undefined ? updates.protein : existing.protein,
+      carbs: updates.carbs !== undefined ? updates.carbs : existing.carbs,
+      fat: updates.fat !== undefined ? updates.fat : existing.fat,
+      category:
+        updates.category !== undefined ? updates.category : existing.category,
+    };
+
+    validateMealValues(merged);
+
+    const nextNotes =
+      updates.notes !== undefined
+        ? updates.notes.trim().slice(0, NUTRITION_LIMITS.maxNotesLength) ||
+          undefined
+        : existing.notes;
+
+    const updatedMeal: Meal = {
+      ...existing,
+      name: merged.name.trim(),
+      calories: roundNutritionValue(merged.calories),
+      protein: roundNutritionValue(merged.protein),
+      carbs: roundNutritionValue(merged.carbs),
+      fat: roundNutritionValue(merged.fat),
+      category: merged.category,
+      createdAt: nextCreatedAt,
+      mealDate: getLocalDateKey(nextCreatedAt),
+      updatedAt: new Date().toISOString(),
+      notes: nextNotes,
+      isFavorite:
+        updates.isFavorite !== undefined
+          ? updates.isFavorite
+          : existing.isFavorite,
+    };
+
+    const nextMeals = [...meals];
+    nextMeals[index] = updatedMeal;
+    await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(nextMeals));
+    return updatedMeal;
+  });
+}
+
+export async function toggleMealFavorite(id: string): Promise<Meal> {
+  const existing = await getMealById(id);
+  if (!existing) {
+    throw new Error("Meal not found.");
+  }
+  return updateMeal(id, { isFavorite: !existing.isFavorite });
+}
+
+export async function duplicateMeal(
+  id: string,
+  targetDate: Date = new Date(),
+): Promise<Meal> {
+  const existing = await getMealById(id);
+  if (!existing) {
+    throw new Error("Meal not found.");
+  }
+  return addMeal({
+    name: existing.name,
+    calories: existing.calories,
+    protein: existing.protein,
+    carbs: existing.carbs,
+    fat: existing.fat,
+    category: existing.category,
+    notes: existing.notes,
+    isFavorite: existing.isFavorite,
+    createdAt: targetDate.toISOString(),
+  });
+}
+
+export async function deleteMeal(id: string): Promise<boolean> {
+  return runSerialized(async () => {
+    const meals = await readAndMigrateMealsUnsafe();
+    const filtered = meals.filter((meal) => meal.id !== id);
+    if (filtered.length === meals.length) {
+      return false;
+    }
+    await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(filtered));
+    return true;
+  });
+}
+
+export async function clearAllMeals(): Promise<void> {
+  return runSerialized(async () => {
+    await AsyncStorage.removeItem(MEALS_STORAGE_KEY);
+  });
+}

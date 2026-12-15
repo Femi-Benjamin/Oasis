@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Macrozone",
-    "slug": "macrozone",
+    "name": "OASIS",
+    "slug": "oasis",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "macrozone",
+    "scheme": "oasis",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.ben_codes.macrozone"
+      "package": "com.ben_codes.oasis"
     },
     "web": {
       "output": "server",

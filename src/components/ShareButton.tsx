@@ -1,32 +1,35 @@
-import { Meal } from "@/storage/meals";
-import { colors } from "@/styles/global";
+import { formatDailySummaryText } from "@/services/nutrition";
+import { useAppTheme } from "@/theme/ThemeContext";
+import type { DailyNutritionSummary, NutritionGoals } from "@/types/meal";
 import { Ionicons } from "@expo/vector-icons";
-import { Share, TouchableOpacity } from "react-native";
+import { Alert, Share, TouchableOpacity } from "react-native";
 
 type ShareButtonProps = {
-  meals: Meal[];
+  summary: DailyNutritionSummary;
+  goals?: NutritionGoals;
 };
 
-export default function ShareButton({ meals }: ShareButtonProps) {
-  const handleShare = async () => {
-    const totals = meals.reduce(
-      (acc, meal) => ({
-        calories: acc.calories + meal.calories,
-        protein: acc.protein + meal.protein,
-        carbs: acc.carbs + meal.carbs,
-        fat: acc.fat + meal.fat,
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    );
+export default function ShareButton({ summary, goals }: ShareButtonProps) {
+  const { theme } = useAppTheme();
 
-    await Share.share({
-      message: `MacroZone Daily Summary\n\nCalories: ${totals.calories}\nProtein: ${totals.protein}g\nCarbs: ${totals.carbs}g\nFat: ${totals.fat}g\n\nMeals: ${meals.length} logged today`,
-    });
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: formatDailySummaryText(summary, goals),
+      });
+    } catch {
+      Alert.alert("Error", "Could not open share dialog.");
+    }
   };
 
   return (
-    <TouchableOpacity onPress={handleShare}>
-      <Ionicons name="share-outline" size={24} color={colors.primary} />
+    <TouchableOpacity
+      onPress={handleShare}
+      accessibilityRole="button"
+      accessibilityLabel="Share today's macro summary"
+      hitSlop={8}
+    >
+      <Ionicons name="share-outline" size={22} color={theme.colors.primary} />
     </TouchableOpacity>
   );
 }

@@ -1,56 +1,51 @@
-# Welcome to your Expo app 👋
+# OASIS
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+OASIS is an offline-first personal nutrition and wellness tracking application built with **Expo**, **React Native**, **TypeScript**, and **Expo Router**.
 
-## Get started
+## Features
 
-1. Install dependencies
+- **Adaptive Theme System**: Purpose-built **Light** (Warm Alabaster & Deep Indigo with Coral accents), **Dark** (Obsidian Slate & Soft Coral with Gold accents), and **System** appearance modes persisted across launches.
+- **5-Tab Navigation**:
+  - **Home**: Personalized greeting, daily calorie hero card, macro progress cards, quick-add water tracker, daily highlights, quick-add favourites, and today's recent meals.
+  - **Diary**: Daily Food Diary grouped by Breakfast, Lunch, Dinner, and Snacks with date navigation, plus an All History view with search, category filters, and confirmed Clear All.
+  - **Add Meal**: Validated meal logging with decimal support, date presets, optional notes, reusable meal templates, and favourites.
+  - **Insights**: 7-day and 30-day calorie trend bar charts, average daily macros, goal completion rate, logging streaks, and most frequently logged meals derived from stored records.
+  - **Profile**: Display name, appearance mode, metric/imperial water units, configurable calorie/macro/water goals, managed meal reminders, and JSON data backup export.
+- **Managed Notifications**: Tracks and cancels only OASIS-managed reminder IDs and verifies scheduled notification state on load.
 
-   ```bash
-   npm install
-   ```
+## Project Structure
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+src/
+  app/
+    _layout.tsx          # Root stack navigator + SafeAreaProvider + ThemeProvider
+    edit-meal.tsx        # Modal screen for editing existing meals
+    (tabs)/
+      _layout.tsx        # 5-tab bottom navigator (Home, Diary, Add Meal, Insights, Profile)
+      index.tsx          # Home dashboard
+      meals.tsx          # Food diary & searchable history
+      add-meal.tsx       # Create meal screen
+      insights.tsx       # Analytics, trends, and streaks
+      profile.tsx        # Settings, goals, appearance, and backup
+  components/            # Reusable UI components
+  constants/             # Meal categories, default goals, and validation limits
+  services/              # Centralized nutrition, streak, and trend calculations
+  storage/               # Serialized AsyncStorage persistence & legacy migration
+  styles/                # Base style compatibility exports
+  theme/                 # Premium Wellness light/dark tokens and ThemeContext
+  types/                 # Strict TypeScript domain models
+  utils/                 # Input validation and managed notification helpers
+tests/                   # Automated unit and integration tests
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Scripts
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm start          # Start the Expo dev server
+npm run android    # Run on Android
+npm run ios        # Run on iOS
+npm run web        # Run on web
+npm run lint       # Run ESLint across the repository
+npm run typecheck  # Run TypeScript compiler check (tsc --noEmit)
+npm test           # Run automated test suite
+```
