@@ -34,7 +34,7 @@ export default function AllMealsScreen() {
       </View>
       <View style={{ marginTop: 30 }}>
         {meals.length === 0 ? (
-          <Text style={globalStyles.empty}>No meals logged yet.</Text>
+          <Text style={globalStyles.empty}>No meal is logged yet.</Text>
         ) : (
           meals.map((meal) => (
             <MealItem
