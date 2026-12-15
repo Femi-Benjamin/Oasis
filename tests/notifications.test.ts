@@ -10,9 +10,12 @@ import {
 } from "./mocks/expo-notifications";
 import {
   cancelMealReminders,
+  cancelWaterReminders,
   getVerifiedReminderState,
+  getVerifiedWaterReminderState,
   requestPermissions,
   scheduleMealReminders,
+  scheduleWaterReminders,
 } from "@/utils/notifications";
 
 describe("Managed meal notifications", () => {
@@ -66,5 +69,36 @@ describe("Managed meal notifications", () => {
     // Simulate OS clearing scheduled notifications behind the scenes
     __resetNotificationsMock();
     assert.equal(await getVerifiedReminderState(), false);
+  });
+
+  it("schedules daily and hourly water reminders independently from meal reminders", async () => {
+    await scheduleMealReminders();
+    const dailyIds = await scheduleWaterReminders("daily");
+    assert.equal(dailyIds.length, 2);
+    assert.equal(await getVerifiedWaterReminderState(), "daily");
+    // 2 meal + 2 daily water
+    assert.equal(__getScheduledSnapshot().length, 4);
+
+    // Switching to hourly replaces only water reminders, keeping meal reminders intact
+    const hourlyIds = await scheduleWaterReminders("hourly");
+    assert.equal(hourlyIds.length, 1);
+    assert.equal(await getVerifiedWaterReminderState(), "hourly");
+    assert.equal(__getScheduledSnapshot().length, 3);
+    assert.equal(await getVerifiedReminderState(), true);
+
+    // Cancelling water reminders leaves meal reminders intact
+    await cancelWaterReminders();
+    assert.equal(await getVerifiedWaterReminderState(), "off");
+    assert.equal(__getScheduledSnapshot().length, 2);
+    assert.equal(await getVerifiedReminderState(), true);
+  });
+
+  it("rolls back water reminders on scheduling failure", async () => {
+    __setFailNextSchedule(true);
+    await assert.rejects(
+      () => scheduleWaterReminders("hourly"),
+      /Simulated scheduling failure/,
+    );
+    assert.equal(await getVerifiedWaterReminderState(), "off");
   });
 });

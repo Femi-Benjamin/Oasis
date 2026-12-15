@@ -1,5 +1,6 @@
 import GoalsModal from "@/components/GoalsModal";
 import ReminderToggle from "@/components/ReminderToggle";
+import WaterReminderControl from "@/components/WaterReminderControl";
 import { DEFAULT_NUTRITION_GOALS, NUTRITION_LIMITS } from "@/constants/nutrition";
 import {
   getNutritionGoals,
@@ -372,6 +373,7 @@ export default function ProfileScreen() {
         NOTIFICATIONS
       </Text>
       <ReminderToggle />
+      <WaterReminderControl />
 
       <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
         DATA MANAGEMENT
