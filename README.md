@@ -4,7 +4,7 @@ OASIS is an offline-first personal nutrition and wellness tracking application b
 
 ## Features
 
-- **Adaptive Theme System**: Purpose-built **Light** (Warm Alabaster & Deep Indigo with Coral accents), **Dark** (Obsidian Slate & Soft Coral with Gold accents), and **System** appearance modes persisted across launches.
+- **Adaptive Theme System**: Purpose-built **Light** (Warm Alabaster & Deep Indigo with cotton accents), **Dark** (Obsidian Slate with soft cotton accents), and **System** appearance modes persisted across launches.
 - **5-Tab Navigation**:
   - **Home**: Personalized greeting, daily calorie hero card, macro progress cards, quick-add water tracker, daily highlights, quick-add favourites, and today's recent meals.
   - **Diary**: Daily Food Diary grouped by Breakfast, Lunch, Dinner, and Snacks with date navigation, plus an All History view with search, category filters, and confirmed Clear All.

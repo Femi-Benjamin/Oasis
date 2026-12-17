@@ -76,7 +76,7 @@ export type MealTemplate = {
 
 export type AppearanceMode = "system" | "light" | "dark";
 export type UnitSystem = "metric" | "imperial";
-export type WaterReminderMode = "off" | "daily" | "hourly";
+export type WaterReminderMode = "off" | "daily" | "hourly" | "half-hourly";
 
 export type UserPreferences = {
   userName: string;

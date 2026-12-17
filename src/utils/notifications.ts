@@ -219,7 +219,7 @@ export async function scheduleWaterReminders(
         },
       });
       createdIds.push(afternoonId);
-    } else {
+    } else if (mode === "hourly") {
       const hourlyId = await Notifications.scheduleNotificationAsync({
         content: {
           title: "MacroZone Hydration",
@@ -236,6 +236,23 @@ export async function scheduleWaterReminders(
         },
       });
       createdIds.push(hourlyId);
+    } else {
+      const halfHourlyId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "MacroZone Hydration",
+          body: "Time for a water break — drink a glass!",
+          data: {
+            source: MACROZONE_WATER_REMINDER_SOURCE,
+            frequency: "half-hourly",
+          },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: 1800,
+          repeats: true,
+        },
+      });
+      createdIds.push(halfHourlyId);
     }
 
     await setStoredIdsByKey(WATER_REMINDER_IDS_KEY, createdIds);
@@ -266,10 +283,16 @@ export async function getVerifiedWaterReminderState(): Promise<WaterReminderMode
   ]);
 
   if (
-    (storedMode !== "daily" && storedMode !== "hourly") ||
+    (storedMode !== "daily" &&
+      storedMode !== "hourly" &&
+      storedMode !== "half-hourly") ||
     permissions.status !== "granted"
   ) {
-    if (storedMode === "daily" || storedMode === "hourly") {
+    if (
+      storedMode === "daily" ||
+      storedMode === "hourly" ||
+      storedMode === "half-hourly"
+    ) {
       await AsyncStorage.setItem(WATER_REMINDER_MODE_KEY, "off");
     }
     return "off";
