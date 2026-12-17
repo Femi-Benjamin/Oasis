@@ -14,6 +14,7 @@ const OPTIONS: { value: WaterReminderMode; label: string }[] = [
   { value: "off", label: "Off" },
   { value: "daily", label: "Daily" },
   { value: "hourly", label: "Hourly" },
+  { value: "half-hourly", label: "30 min" },
 ];
 
 export default function WaterReminderControl() {
@@ -71,7 +72,9 @@ export default function WaterReminderControl() {
   };
 
   const description =
-    mode === "hourly"
+    mode === "half-hourly"
+      ? "Reminder every 30 minutes to drink water"
+      : mode === "hourly"
       ? "Every hour reminder to drink water"
       : mode === "daily"
         ? "Daily check-ins at 10:00 AM & 4:00 PM"

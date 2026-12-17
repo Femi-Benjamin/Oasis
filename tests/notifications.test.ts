@@ -93,6 +93,29 @@ describe("Managed meal notifications", () => {
     assert.equal(await getVerifiedReminderState(), true);
   });
 
+  it("schedules half-hourly water reminders and verifies their cadence", async () => {
+    await scheduleMealReminders();
+    const ids = await scheduleWaterReminders("half-hourly");
+
+    assert.equal(ids.length, 1);
+    assert.equal(await getVerifiedWaterReminderState(), "half-hourly");
+
+    const waterReminder = __getScheduledSnapshot().find(
+      (item) => item.identifier === ids[0],
+    );
+    assert.deepEqual(waterReminder?.trigger, {
+      type: "timeInterval",
+      seconds: 1800,
+      repeats: true,
+    });
+    assert.equal(
+      waterReminder?.content.data?.frequency,
+      "half-hourly",
+    );
+    assert.equal(__getScheduledSnapshot().length, 3);
+    assert.equal(await getVerifiedReminderState(), true);
+  });
+
   it("rolls back water reminders on scheduling failure", async () => {
     __setFailNextSchedule(true);
     await assert.rejects(
