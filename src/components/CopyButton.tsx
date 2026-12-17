@@ -2,9 +2,9 @@ import { formatDailySummaryText } from "@/services/nutrition";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { DailyNutritionSummary, NutritionGoals } from "@/types/meal";
+import { triggerSuccessHaptic } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import { Alert, StyleSheet, Text, TouchableOpacity } from "react-native";
 
 type CopyButtonProps = {
@@ -19,7 +19,7 @@ export default function CopyButton({ summary, goals }: CopyButtonProps) {
     try {
       const text = formatDailySummaryText(summary, goals);
       await Clipboard.setStringAsync(text);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerSuccessHaptic();
       Alert.alert("Copied!", "Today's macro summary copied to clipboard.");
     } catch {
       Alert.alert("Error", "Could not copy summary to clipboard.");

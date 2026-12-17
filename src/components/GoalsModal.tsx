@@ -3,6 +3,10 @@ import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { NutritionGoals } from "@/types/meal";
 import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from "@/utils/haptics";
+import {
   GoalsValidationErrors,
   sanitizeNumericInput,
   validateGoalsFormInput,
@@ -67,6 +71,7 @@ export default function GoalsModal({
     setSubmitError(null);
     try {
       await onSave(result.data);
+      triggerSuccessHaptic();
       onClose();
     } catch {
       setSubmitError("Could not save nutrition goals. Please try again.");
@@ -82,6 +87,7 @@ export default function GoalsModal({
     setSubmitError(null);
     try {
       await onReset();
+      triggerSuccessHaptic();
       setCalories(String(DEFAULT_NUTRITION_GOALS.calories));
       setProtein(String(DEFAULT_NUTRITION_GOALS.protein));
       setCarbs(String(DEFAULT_NUTRITION_GOALS.carbs));
@@ -286,7 +292,10 @@ export default function GoalsModal({
 
             <View style={styles.rightActions}>
               <TouchableOpacity
-                onPress={onClose}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  onClose();
+                }}
                 disabled={saving}
                 style={styles.cancelButton}
                 accessibilityRole="button"

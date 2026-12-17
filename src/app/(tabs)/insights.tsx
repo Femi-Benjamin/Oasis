@@ -10,6 +10,7 @@ import { getMeals } from "@/storage/meals";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { Meal, NutritionGoals } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import { roundNutritionValue } from "@/utils/validation";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
@@ -136,7 +137,10 @@ export default function InsightsScreen() {
                     ? { backgroundColor: theme.colors.primary }
                     : undefined,
                 ]}
-                onPress={() => setRange(days)}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setRange(days);
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >

@@ -1,6 +1,7 @@
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { UnitSystem } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
@@ -98,7 +99,10 @@ export default function WaterCard({
                 borderColor: theme.colors.border,
               },
             ]}
-            onPress={() => onAddWater(item.ml)}
+            onPress={() => {
+              triggerSelectionHaptic();
+              onAddWater(item.ml);
+            }}
             accessibilityRole="button"
             accessibilityLabel={`Add ${item.label} water`}
           >
@@ -112,7 +116,10 @@ export default function WaterCard({
         {canUndo && onUndoLast ? (
           <TouchableOpacity
             style={styles.undoButton}
-            onPress={onUndoLast}
+            onPress={() => {
+              triggerSelectionHaptic();
+              onUndoLast();
+            }}
             accessibilityRole="button"
             accessibilityLabel="Undo last water entry"
           >

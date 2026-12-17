@@ -18,12 +18,15 @@ import type {
   MealTemplate,
 } from "@/types/meal";
 import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from "@/utils/haptics";
+import {
   MealValidationErrors,
   sanitizeNumericInput,
   validateMealFormInput,
 } from "@/utils/validation";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -131,7 +134,7 @@ export default function MealForm({
     setNotes(preset.notes ?? "");
     setErrors({});
     setSubmitError(null);
-    Haptics.selectionAsync().catch(() => undefined);
+    triggerSelectionHaptic();
   };
 
   const handleDeleteTemplate = (tpl: MealTemplate) => {
@@ -146,6 +149,7 @@ export default function MealForm({
           onPress: async () => {
             await deleteMealTemplate(tpl.id);
             setTemplates((prev) => prev.filter((item) => item.id !== tpl.id));
+            triggerSuccessHaptic();
           },
         },
       ],
@@ -206,7 +210,7 @@ export default function MealForm({
         setTemplates((prev) => [createdTpl, ...prev].slice(0, 6));
       }
 
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerSuccessHaptic();
 
       if (mode === "create") {
         setName("");
@@ -254,7 +258,10 @@ export default function MealForm({
           </Text>
           {onCancel ? (
             <TouchableOpacity
-              onPress={onCancel}
+              onPress={() => {
+                triggerSelectionHaptic();
+                onCancel();
+              }}
               accessibilityRole="button"
               accessibilityLabel="Cancel editing meal"
               style={styles.cancelButton}
@@ -456,6 +463,7 @@ export default function MealForm({
                   },
                 ]}
                 onPress={() => {
+                  triggerSelectionHaptic();
                   setCategory(item);
                   clearFieldError("category");
                 }}
@@ -510,7 +518,10 @@ export default function MealForm({
                           : theme.colors.border,
                       },
                     ]}
-                    onPress={() => setDayPreset(preset)}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setDayPreset(preset);
+                    }}
                     disabled={isSubmitting}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -710,7 +721,10 @@ export default function MealForm({
             </Text>
             <Switch
               value={isFavorite}
-              onValueChange={setIsFavorite}
+              onValueChange={(value) => {
+                triggerSelectionHaptic();
+                setIsFavorite(value);
+              }}
               trackColor={{
                 false: theme.colors.surfaceSecondary,
                 true: theme.colors.accent,
@@ -733,7 +747,10 @@ export default function MealForm({
               </Text>
               <Switch
                 value={saveAsTemplate}
-                onValueChange={setSaveAsTemplate}
+                onValueChange={(value) => {
+                  triggerSelectionHaptic();
+                  setSaveAsTemplate(value);
+                }}
                 trackColor={{
                   false: theme.colors.surfaceSecondary,
                   true: theme.colors.primary,

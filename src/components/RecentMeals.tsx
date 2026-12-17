@@ -1,6 +1,7 @@
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { Meal } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MealItem from "./MealItem";
@@ -20,7 +21,10 @@ export default function RecentMeals({ meals, onChange }: RecentMealsProps) {
           Recent Meals Today
         </Text>
         <TouchableOpacity
-          onPress={() => router.navigate("/meals")}
+          onPress={() => {
+            triggerSelectionHaptic();
+            router.navigate("/meals");
+          }}
           accessibilityRole="button"
           accessibilityLabel="View full food diary"
         >

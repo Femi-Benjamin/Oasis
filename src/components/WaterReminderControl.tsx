@@ -1,6 +1,7 @@
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { WaterReminderMode } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import {
   cancelWaterReminders,
   getVerifiedWaterReminderState,
@@ -38,6 +39,7 @@ export default function WaterReminderControl() {
 
   const handleSelect = async (nextMode: WaterReminderMode) => {
     if (busy || nextMode === mode) return;
+    triggerSelectionHaptic();
     setBusy(true);
 
     try {

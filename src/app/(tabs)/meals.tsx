@@ -12,8 +12,11 @@ import { clearAllMeals, getMeals } from "@/storage/meals";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { DailyNutritionSummary, Meal, MealCategory } from "@/types/meal";
+import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -82,9 +85,7 @@ export default function FoodDiaryScreen() {
           onPress: async () => {
             try {
               await clearAllMeals();
-              await Haptics.notificationAsync(
-                Haptics.NotificationFeedbackType.Success,
-              );
+              triggerSuccessHaptic();
               await loadMeals();
             } catch {
               Alert.alert("Error", "Could not clear meals. Please try again.");
@@ -96,6 +97,7 @@ export default function FoodDiaryScreen() {
   };
 
   const shiftDay = (delta: number) => {
+    triggerSelectionHaptic();
     setSelectedDate((prev) => {
       const next = new Date(prev);
       next.setDate(next.getDate() + delta);
@@ -207,7 +209,10 @@ export default function FoodDiaryScreen() {
                   ? { backgroundColor: theme.colors.primary }
                   : undefined,
               ]}
-              onPress={() => setMode(tab)}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setMode(tab);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
@@ -253,7 +258,10 @@ export default function FoodDiaryScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => setSelectedDate(new Date())}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setSelectedDate(new Date());
+              }}
               accessibilityRole="button"
               accessibilityLabel="Jump to today"
             >
@@ -367,7 +375,10 @@ export default function FoodDiaryScreen() {
                         : theme.colors.border,
                     },
                   ]}
-                  onPress={() => setSelectedCategory(cat)}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setSelectedCategory(cat);
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={`Filter by ${label}`}

@@ -31,8 +31,8 @@ import {
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { Meal, NutritionGoals, WaterEntry } from "@/types/meal";
+import { triggerSelectionHaptic, triggerSuccessHaptic } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -150,7 +150,6 @@ export default function HomeScreen() {
   const handleAddWater = async (amountMl: number) => {
     try {
       await addWaterEntry(amountMl, currentDate);
-      await Haptics.selectionAsync();
       const updated = await getWaterEntriesByDate(currentDate);
       setWaterEntries(updated);
     } catch {
@@ -182,7 +181,7 @@ export default function HomeScreen() {
         notes: fav.notes,
         isFavorite: true,
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerSuccessHaptic();
       await loadDashboardData();
     } catch {
       Alert.alert("Error", "Could not log favourite meal.");
@@ -203,7 +202,10 @@ export default function HomeScreen() {
         </Text>
         <View style={styles.topActions}>
           <TouchableOpacity
-            onPress={() => setGoalsModalVisible(true)}
+            onPress={() => {
+              triggerSelectionHaptic();
+              setGoalsModalVisible(true);
+            }}
             style={[
               styles.goalsButton,
               {
@@ -276,7 +278,10 @@ export default function HomeScreen() {
                 styles.quickAddCta,
                 { backgroundColor: theme.colors.primary },
               ]}
-              onPress={() => router.navigate("/add-meal")}
+              onPress={() => {
+                triggerSelectionHaptic();
+                router.navigate("/add-meal");
+              }}
               accessibilityRole="button"
               accessibilityLabel="Quick add meal"
             >

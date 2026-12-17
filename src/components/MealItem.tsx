@@ -4,8 +4,11 @@ import { deleteMeal, duplicateMeal, toggleMealFavorite } from "@/storage/meals";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { Meal } from "@/types/meal";
+import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { memo } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -33,6 +36,7 @@ function MealItemComponent({
   const { theme } = useAppTheme();
 
   const confirmDelete = () => {
+    triggerSelectionHaptic();
     Alert.alert(
       "Delete Meal",
       `Are you sure you want to delete "${meal.name}"?`,
@@ -44,9 +48,7 @@ function MealItemComponent({
           onPress: async () => {
             try {
               await deleteMeal(meal.id);
-              await Haptics.notificationAsync(
-                Haptics.NotificationFeedbackType.Success,
-              );
+              triggerSuccessHaptic();
               onChange();
             } catch {
               Alert.alert("Error", "Could not delete meal. Please try again.");
@@ -60,7 +62,7 @@ function MealItemComponent({
   const handleToggleFavorite = async () => {
     try {
       await toggleMealFavorite(meal.id);
-      await Haptics.selectionAsync();
+      triggerSelectionHaptic();
       onChange();
     } catch {
       Alert.alert("Error", "Could not update favourite status.");
@@ -70,7 +72,7 @@ function MealItemComponent({
   const handleDuplicate = async () => {
     try {
       await duplicateMeal(meal.id);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerSuccessHaptic();
       onChange();
     } catch {
       Alert.alert("Error", "Could not duplicate meal.");
@@ -78,6 +80,7 @@ function MealItemComponent({
   };
 
   const handleEdit = () => {
+    triggerSelectionHaptic();
     router.push({
       pathname: "/edit-meal",
       params: { id: meal.id },

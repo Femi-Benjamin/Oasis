@@ -12,9 +12,12 @@ import { clearAllWaterEntries, getWaterEntries } from "@/storage/water";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
 import type { AppearanceMode, NutritionGoals, UnitSystem } from "@/types/meal";
+import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from "@/utils/haptics";
 import { sanitizeNumericInput } from "@/utils/validation";
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -52,7 +55,7 @@ export default function ProfileScreen() {
 
   const handleSaveName = async () => {
     await updatePreferences({ userName: nameInput });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerSuccessHaptic();
     Alert.alert("Saved", "Display name updated.");
   };
 
@@ -70,11 +73,12 @@ export default function ProfileScreen() {
       return;
     }
     await updatePreferences({ waterGoalMl: Math.round(parsed) });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerSuccessHaptic();
     Alert.alert("Saved", "Daily water goal updated.");
   };
 
   const handleExportBackup = async () => {
+    triggerSelectionHaptic();
     try {
       const [meals, water, currentGoals] = await Promise.all([
         getMeals(),
@@ -109,9 +113,7 @@ export default function ProfileScreen() {
           style: "destructive",
           onPress: async () => {
             await Promise.all([clearAllMeals(), clearAllWaterEntries()]);
-            await Haptics.notificationAsync(
-              Haptics.NotificationFeedbackType.Success,
-            );
+            triggerSuccessHaptic();
             Alert.alert("Cleared", "All meal and water records were deleted.");
           },
         },
@@ -216,7 +218,10 @@ export default function ProfileScreen() {
                       : theme.colors.border,
                   },
                 ]}
-                onPress={() => setAppearance(mode)}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setAppearance(mode);
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={`Appearance ${label}`}
@@ -253,7 +258,10 @@ export default function ProfileScreen() {
       >
         <TouchableOpacity
           style={styles.actionRow}
-          onPress={() => setGoalsModalVisible(true)}
+          onPress={() => {
+            triggerSelectionHaptic();
+            setGoalsModalVisible(true);
+          }}
           accessibilityRole="button"
           accessibilityLabel="Configure daily calorie and macro goals"
         >
@@ -347,7 +355,10 @@ export default function ProfileScreen() {
                       : theme.colors.border,
                   },
                 ]}
-                onPress={() => updatePreferences({ unitSystem: unit })}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  updatePreferences({ unitSystem: unit });
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >

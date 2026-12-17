@@ -10,6 +10,12 @@ export const WATER_REMINDER_MODE_KEY = "macrozone_water_reminder_mode";
 export const WATER_REMINDER_IDS_KEY = "macrozone_water_reminder_ids";
 export const MACROZONE_WATER_REMINDER_SOURCE = "macrozone-water-reminder";
 
+function isActiveWaterReminderMode(
+  mode: unknown,
+): mode is Exclude<WaterReminderMode, "off"> {
+  return mode === "daily" || mode === "hourly" || mode === "half-hourly";
+}
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -82,7 +88,7 @@ export async function scheduleMealReminders(): Promise<string[]> {
   try {
     const lunchId = await Notifications.scheduleNotificationAsync({
       content: {
-        title: "MacroZone",
+        title: "OASIS",
         body: "Don't forget to log your lunch!",
         data: { source: MACROZONE_REMINDER_SOURCE, meal: "lunch" },
       },
@@ -96,7 +102,7 @@ export async function scheduleMealReminders(): Promise<string[]> {
 
     const dinnerId = await Notifications.scheduleNotificationAsync({
       content: {
-        title: "MacroZone",
+        title: "OASIS",
         body: "Time to log your dinner!",
         data: { source: MACROZONE_REMINDER_SOURCE, meal: "dinner" },
       },
@@ -188,7 +194,7 @@ export async function scheduleWaterReminders(
     if (mode === "daily") {
       const morningId = await Notifications.scheduleNotificationAsync({
         content: {
-          title: "MacroZone Hydration",
+          title: "OASIS Hydration",
           body: "Start hydrating — log a glass of water!",
           data: {
             source: MACROZONE_WATER_REMINDER_SOURCE,
@@ -205,7 +211,7 @@ export async function scheduleWaterReminders(
 
       const afternoonId = await Notifications.scheduleNotificationAsync({
         content: {
-          title: "MacroZone Hydration",
+          title: "OASIS Hydration",
           body: "Afternoon check-in: time to drink some water!",
           data: {
             source: MACROZONE_WATER_REMINDER_SOURCE,
@@ -222,7 +228,7 @@ export async function scheduleWaterReminders(
     } else if (mode === "hourly") {
       const hourlyId = await Notifications.scheduleNotificationAsync({
         content: {
-          title: "MacroZone Hydration",
+          title: "OASIS Hydration",
           body: "Hourly reminder: take a moment to drink water!",
           data: {
             source: MACROZONE_WATER_REMINDER_SOURCE,
@@ -239,7 +245,7 @@ export async function scheduleWaterReminders(
     } else {
       const halfHourlyId = await Notifications.scheduleNotificationAsync({
         content: {
-          title: "MacroZone Hydration",
+          title: "OASIS Hydration",
           body: "Time for a water break — drink a glass!",
           data: {
             source: MACROZONE_WATER_REMINDER_SOURCE,
@@ -311,4 +317,45 @@ export async function getVerifiedWaterReminderState(): Promise<WaterReminderMode
   }
 
   return storedMode;
+}
+
+export async function refreshOutdatedReminderBranding(): Promise<void> {
+  const [scheduled, permissions, mealPreference, storedWaterMode] =
+    await Promise.all([
+      Notifications.getAllScheduledNotificationsAsync(),
+      Notifications.getPermissionsAsync(),
+      AsyncStorage.getItem(REMINDERS_ENABLED_KEY),
+      AsyncStorage.getItem(WATER_REMINDER_MODE_KEY),
+    ]);
+
+  if (permissions.status !== "granted") return;
+
+  const hasOutdatedMealReminder = scheduled.some(
+    (item) =>
+      item.content?.data?.source === MACROZONE_REMINDER_SOURCE &&
+      item.content.title?.startsWith("MacroZone"),
+  );
+  const outdatedWaterReminders = scheduled.filter(
+    (item) =>
+      item.content?.data?.source === MACROZONE_WATER_REMINDER_SOURCE &&
+      item.content.title?.startsWith("MacroZone"),
+  );
+
+  const inferredWaterMode = outdatedWaterReminders[0]?.content.data
+    ?.frequency;
+  const waterMode = isActiveWaterReminderMode(storedWaterMode)
+    ? storedWaterMode
+    : isActiveWaterReminderMode(inferredWaterMode)
+      ? inferredWaterMode
+      : null;
+
+  const refreshTasks: Promise<string[]>[] = [];
+  if (hasOutdatedMealReminder && mealPreference === "true") {
+    refreshTasks.push(scheduleMealReminders());
+  }
+  if (outdatedWaterReminders.length > 0 && waterMode) {
+    refreshTasks.push(scheduleWaterReminders(waterMode));
+  }
+
+  await Promise.all(refreshTasks);
 }

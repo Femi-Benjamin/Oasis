@@ -1,5 +1,6 @@
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import {
   cancelMealReminders,
   getVerifiedReminderState,
@@ -36,6 +37,7 @@ export default function ReminderToggle() {
 
   const toggle = async (value: boolean) => {
     if (busy) return;
+    triggerSelectionHaptic();
     setBusy(true);
 
     try {

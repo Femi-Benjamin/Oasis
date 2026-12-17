@@ -1,6 +1,7 @@
 import { formatDailySummaryText } from "@/services/nutrition";
 import { useAppTheme } from "@/theme/ThemeContext";
 import type { DailyNutritionSummary, NutritionGoals } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { Alert, Share, TouchableOpacity } from "react-native";
 
@@ -13,6 +14,7 @@ export default function ShareButton({ summary, goals }: ShareButtonProps) {
   const { theme } = useAppTheme();
 
   const handleShare = async () => {
+    triggerSelectionHaptic();
     try {
       await Share.share({
         message: formatDailySummaryText(summary, goals),

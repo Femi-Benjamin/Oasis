@@ -2,6 +2,7 @@ import MealForm from "@/components/MealForm";
 import { getMealById, updateMeal } from "@/storage/meals";
 import { useAppTheme } from "@/theme/ThemeContext";
 import type { CreateMealInput, Meal } from "@/types/meal";
+import { triggerSelectionHaptic } from "@/utils/haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -91,7 +92,10 @@ export default function EditMealScreen() {
             styles.backButton,
             { backgroundColor: theme.colors.primary },
           ]}
-          onPress={() => router.back()}
+          onPress={() => {
+            triggerSelectionHaptic();
+            router.back();
+          }}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
