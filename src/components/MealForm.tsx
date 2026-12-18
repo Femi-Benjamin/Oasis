@@ -27,7 +27,8 @@ import {
   validateMealFormInput,
 } from "@/utils/validation";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Alert,
@@ -91,6 +92,12 @@ export default function MealForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const submittingRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSuccessMessage(null);
+    }, []),
+  );
 
   useEffect(() => {
     if (mode !== "create") return;

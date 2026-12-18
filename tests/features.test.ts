@@ -77,10 +77,12 @@ describe("Meal favourites, duplication, and templates", () => {
     assert.equal(toggled.isFavorite, true);
 
     const dup = await duplicateMeal(m1.id);
+    const historicalCopy = await duplicateMeal(m1.id, new Date("2026-12-14T09:00:00.000Z"));
+    assert.equal(new Date(historicalCopy.createdAt).toISOString(), "2026-12-14T09:00:00.000Z");
     assert.notEqual(dup.id, m1.id);
     assert.equal(dup.name, "Protein Smoothie");
 
-    assert.equal((await getMeals()).length, 2);
+    assert.equal((await getMeals()).length, 3);
     assert.equal((await getFavoriteMeals()).length, 1);
   });
 

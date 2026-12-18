@@ -62,6 +62,10 @@ describe("Meal storage and migration", () => {
     assert.equal(updated.carbs, 54.2);
     assert.equal(updated.createdAt, created.createdAt);
 
+    const cleared = await updateMeal(created.id, { notes: "" });
+    assert.equal(cleared.notes, undefined);
+    assert.equal(cleared.name, "Oatmeal & Protein");
+
     const deleted = await deleteMeal(created.id);
     assert.equal(deleted, true);
     assert.equal(await getMealById(created.id), null);
@@ -286,5 +290,26 @@ describe("Nutrition goals storage", () => {
     const reset = await resetNutritionGoals();
     assert.deepEqual(reset, DEFAULT_NUTRITION_GOALS);
     assert.deepEqual(await getNutritionGoals(), DEFAULT_NUTRITION_GOALS);
+  });
+});
+
+describe("Meal storage write protection", () => {
+  beforeEach(() => __resetAsyncStorage());
+
+  it("refuses writes while malformed JSON is stored and preserves the original blob", async () => {
+    const original = "{bad json";
+    __seedAsyncStorage({ [MEALS_STORAGE_KEY]: original });
+    await assert.rejects(() => addMeal({ name: "New", calories: 1, protein: 0, carbs: 0, fat: 0, category: "lunch" }), /unreadable/i);
+    await assert.rejects(() => deleteMeal("anything"), /unreadable/i);
+    assert.equal(__getAsyncStorageSnapshot()[MEALS_STORAGE_KEY], original);
+  });
+
+  it("refuses mutation when one record is malformed and keeps legacy IDs stable across reads", async () => {
+    __seedAsyncStorage({ [MEALS_STORAGE_KEY]: JSON.stringify([{ name: "Legacy", calories: 10, protein: 1, carbs: 2, fat: 1 }, { id: "bad", name: "Broken", calories: -1, protein: 0, carbs: 0, fat: 0 }]) });
+    const first = await getMeals();
+    const second = await getMeals();
+    assert.equal(first[0]?.id, second[0]?.id);
+    await assert.rejects(() => addMeal({ name: "New", calories: 1, protein: 0, carbs: 0, fat: 0, category: "lunch" }), /malformed/i);
+    assert.equal(JSON.parse(__getAsyncStorageSnapshot()[MEALS_STORAGE_KEY]!).length, 2);
   });
 });

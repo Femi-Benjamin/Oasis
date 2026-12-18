@@ -37,33 +37,36 @@ export function isValidMealCategory(value: unknown): value is MealCategory {
 }
 
 /**
- * Strips non-numeric characters except a single decimal point.
- * Used as a live input sanitizer for numeric TextInputs.
+ * Normalizes common locale decimal separators for live numeric input.
+ * Commas are accepted as decimal marks and never stripped into whole numbers.
  */
-export function sanitizeNumericInput(raw: string): string {
-  const cleaned = raw.replace(/[^0-9.]/g, "");
-  const parts = cleaned.split(".");
-  if (parts.length <= 2) {
-    return cleaned;
+export function sanitizeNumericInput(raw: string, locale?: string): string {
+  const localSeparator = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
+  let cleaned = "";
+  for (const character of raw) {
+    if ((character >= "0" && character <= "9") || character === "." || character === "," || character === localSeparator) cleaned += character;
   }
-  return `${parts[0]}.${parts.slice(1).join("")}`;
+  if (localSeparator !== "." && localSeparator !== ",") cleaned = cleaned.replace(localSeparator, ".");
+  cleaned = cleaned.replace(",", ".").replace(/,/g, "");
+  const parts = cleaned.split(".");
+  if (parts.length <= 2) return cleaned;
+  return parts[0] + "." + parts.slice(1).join("");
 }
 
 export function roundNutritionValue(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-export function parseNutritionNumber(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  // Reject partial or malformed formats like ".", "-5", "1e5", "12a"
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-    return null;
-  }
-
+export function parseNutritionNumber(raw: string, locale?: string): number | null {
+  const value = raw.trim();
+  if (!value) return null;
+  const localSeparator = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
+  const separators = [".", ",", ...(localSeparator !== "." && localSeparator !== "," ? [localSeparator] : [])];
+  const found = separators.filter((separator) => value.includes(separator));
+  if (found.length > 1 || (found[0] && value.indexOf(found[0]) !== value.lastIndexOf(found[0]))) return null;
+  const trimmed = found[0] ? value.replace(found[0], ".") : value;
+  // Reject partial or malformed formats like ".", "-5", "1e5", "12a".
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return null;
@@ -144,9 +147,11 @@ export function validateMealFormInput(input: {
       fat,
       category: input.category,
       createdAt: input.createdAt,
-      notes: trimmedNotes
-        ? trimmedNotes.slice(0, NUTRITION_LIMITS.maxNotesLength)
-        : undefined,
+      notes: input.notes === undefined
+        ? undefined
+        : trimmedNotes
+          ? trimmedNotes.slice(0, NUTRITION_LIMITS.maxNotesLength)
+          : "",
       isFavorite: Boolean(input.isFavorite),
     },
   };

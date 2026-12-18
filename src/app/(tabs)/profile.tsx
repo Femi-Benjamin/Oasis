@@ -1,4 +1,7 @@
 import GoalsModal from "@/components/GoalsModal";
+import * as Clipboard from "expo-clipboard";
+import { restoreOasisBackup } from "@/services/backup";
+import { getWaterReminderHours, getVerifiedReminderState, getVerifiedWaterReminderState } from "@/utils/notifications";
 import ReminderToggle from "@/components/ReminderToggle";
 import WaterReminderControl from "@/components/WaterReminderControl";
 import { DEFAULT_NUTRITION_GOALS, NUTRITION_LIMITS } from "@/constants/nutrition";
@@ -8,6 +11,8 @@ import {
   saveNutritionGoals,
 } from "@/storage/goals";
 import { clearAllMeals, getMeals } from "@/storage/meals";
+import { getMealTemplates } from "@/storage/templates";
+import { getUserPreferences } from "@/storage/preferences";
 import { clearAllWaterEntries, getWaterEntries } from "@/storage/water";
 import { useAppTheme } from "@/theme/ThemeContext";
 import { RADII } from "@/theme/tokens";
@@ -22,6 +27,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Alert,
+  Modal,
   ScrollView,
   Share,
   StyleSheet,
@@ -42,6 +48,9 @@ export default function ProfileScreen() {
   );
   const [goals, setGoals] = useState<NutritionGoals>(DEFAULT_NUTRITION_GOALS);
   const [goalsModalVisible, setGoalsModalVisible] = useState(false);
+  const [restoreVisible, setRestoreVisible] = useState(false);
+  const [backupText, setBackupText] = useState("");
+  const [restoreBusy, setRestoreBusy] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -54,9 +63,13 @@ export default function ProfileScreen() {
   );
 
   const handleSaveName = async () => {
-    await updatePreferences({ userName: nameInput });
-    triggerSuccessHaptic();
-    Alert.alert("Saved", "Display name updated.");
+    try {
+      await updatePreferences({ userName: nameInput });
+      triggerSuccessHaptic();
+      Alert.alert("Saved", "Display name updated.");
+    } catch {
+      Alert.alert("Save Failed", "Could not save your display name. Please try again.");
+    }
   };
 
   const handleSaveWaterGoal = async () => {
@@ -72,9 +85,13 @@ export default function ProfileScreen() {
       );
       return;
     }
-    await updatePreferences({ waterGoalMl: Math.round(parsed) });
-    triggerSuccessHaptic();
-    Alert.alert("Saved", "Daily water goal updated.");
+    try {
+      await updatePreferences({ waterGoalMl: Math.round(parsed) });
+      triggerSuccessHaptic();
+      Alert.alert("Saved", "Daily water goal updated.");
+    } catch {
+      Alert.alert("Save Failed", "Could not save your water goal. Please try again.");
+    }
   };
 
   const handleExportBackup = async () => {
@@ -85,13 +102,19 @@ export default function ProfileScreen() {
         getWaterEntries(),
         getNutritionGoals(),
       ]);
+      const [templates, userPreferences] = await Promise.all([getMealTemplates(), getUserPreferences()]);
+      const [mealRemindersEnabled, waterReminderMode, quietHours] = await Promise.all([getVerifiedReminderState(), getVerifiedWaterReminderState(), getWaterReminderHours()]);
       const payload = JSON.stringify(
         {
+          backupVersion: 1,
           exportedAt: new Date().toISOString(),
           app: "OASIS",
           goals: currentGoals,
           meals,
           waterEntries: water,
+          mealTemplates: templates,
+          userPreferences,
+          notifications: { mealRemindersEnabled, waterReminderMode, quietHours },
         },
         null,
         2,
@@ -102,19 +125,51 @@ export default function ProfileScreen() {
     }
   };
 
+  const handlePasteBackup = async () => {
+    try {
+      const text = await Clipboard.getStringAsync();
+      if (!text.trim()) { Alert.alert("Clipboard Empty", "Copy an OASIS backup JSON first."); return; }
+      setBackupText(text);
+    } catch { Alert.alert("Paste Failed", "Could not read the clipboard. You can paste the backup into the field manually."); }
+  };
+
+  const handleRestoreBackup = () => {
+    Alert.alert("Replace Existing Data?", "Restoring replaces meals, water history, templates, goals, profile preferences, and reminder settings on this device.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Restore Backup", style: "destructive", onPress: async () => {
+        setRestoreBusy(true);
+        try {
+          const restored = await restoreOasisBackup(backupText);
+          await updatePreferences(restored.userPreferences);
+          setGoals(restored.goals);
+          setRestoreVisible(false);
+          setBackupText("");
+          triggerSuccessHaptic();
+          Alert.alert("Restore Complete", "Backup data and reminder settings were restored.");
+        } catch (error) {
+          Alert.alert("Restore Failed", error instanceof Error ? error.message : "Could not restore the backup. Existing data was preserved.");
+        } finally { setRestoreBusy(false); }
+      } },
+    ]);
+  };
+
   const handleClearAllData = () => {
     Alert.alert(
       "Clear All Data",
-      "This will permanently delete all logged meals and water records from this device. This action cannot be undone.",
+      "This permanently deletes all logged meals and water records from this device. Your meal templates, goals, profile, appearance and reminder settings will remain. This action cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Delete Everything",
           style: "destructive",
           onPress: async () => {
-            await Promise.all([clearAllMeals(), clearAllWaterEntries()]);
-            triggerSuccessHaptic();
-            Alert.alert("Cleared", "All meal and water records were deleted.");
+            try {
+              await Promise.all([clearAllMeals(), clearAllWaterEntries()]);
+              triggerSuccessHaptic();
+              Alert.alert("Cleared", "All meal and water records were deleted.");
+            } catch {
+              Alert.alert("Clear Failed", "Could not clear all records. Please try again.");
+            }
           },
         },
       ],
@@ -220,7 +275,7 @@ export default function ProfileScreen() {
                 ]}
                 onPress={() => {
                   triggerSelectionHaptic();
-                  setAppearance(mode);
+                  void setAppearance(mode).catch(() => Alert.alert("Save Failed", "Could not save the appearance preference."));
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -357,7 +412,7 @@ export default function ProfileScreen() {
                 ]}
                 onPress={() => {
                   triggerSelectionHaptic();
-                  updatePreferences({ unitSystem: unit });
+                  void updatePreferences({ unitSystem: unit }).catch(() => Alert.alert("Save Failed", "Could not save the water unit preference."));
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -425,6 +480,16 @@ export default function ProfileScreen() {
           style={[styles.divider, { backgroundColor: theme.colors.border }]}
         />
 
+        <TouchableOpacity style={styles.actionRow} onPress={() => setRestoreVisible(true)} accessibilityRole="button" accessibilityLabel="Restore JSON backup">
+          <View style={styles.iconTitleRow}>
+            <Ionicons name="refresh-outline" size={18} color={theme.colors.primary} />
+            <Text style={[styles.fieldTitle, { color: theme.colors.text }]}>Restore JSON Backup</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+
+        <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
+
         <TouchableOpacity
           style={styles.actionRow}
           onPress={handleClearAllData}
@@ -449,6 +514,21 @@ export default function ProfileScreen() {
           OASIS v1.0.0 • Offline-first personal nutrition tracker
         </Text>
       </View>
+
+      <Modal visible={restoreVisible} animationType="slide" transparent onRequestClose={() => setRestoreVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.restoreCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
+            <Text style={[styles.restoreTitle, { color: theme.colors.text }]}>Restore OASIS Backup</Text>
+            <Text style={[styles.fieldSub, { color: theme.colors.textSecondary }]}>Paste the JSON from an OASIS backup. The file is validated before any records are replaced.</Text>
+            <TextInput multiline textAlignVertical="top" value={backupText} onChangeText={setBackupText} editable={!restoreBusy} placeholder="Paste backup JSON here" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Backup JSON" style={[styles.backupInput, { backgroundColor: theme.colors.surfaceSecondary, color: theme.colors.text, borderColor: theme.colors.border }]} />
+            <TouchableOpacity style={[styles.smallButton, { backgroundColor: theme.colors.surfaceSecondary }]} onPress={handlePasteBackup} disabled={restoreBusy} accessibilityRole="button" accessibilityLabel="Paste backup from clipboard"><Text style={[styles.smallButtonText, { color: theme.colors.text }]}>Paste from Clipboard</Text></TouchableOpacity>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={[styles.modalButton, { borderColor: theme.colors.border }]} onPress={() => setRestoreVisible(false)} disabled={restoreBusy} accessibilityRole="button"><Text style={{ color: theme.colors.text }}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.modalButton, { backgroundColor: theme.colors.primary }]} onPress={handleRestoreBackup} disabled={restoreBusy || !backupText.trim()} accessibilityRole="button" accessibilityState={{ disabled: restoreBusy || !backupText.trim() }}><Text style={{ color: theme.colors.onPrimary, fontWeight: "700" }}>{restoreBusy ? "Restoring…" : "Continue"}</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <GoalsModal
         visible={goalsModalVisible}
@@ -552,6 +632,12 @@ const styles = StyleSheet.create({
     height: 1,
     marginVertical: 14,
   },
+  modalBackdrop: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: "rgba(0,0,0,0.55)" },
+  restoreCard: { borderRadius: RADII.lg, borderWidth: 1, padding: 18, gap: 12 },
+  restoreTitle: { fontSize: 20, fontWeight: "800" },
+  backupInput: { minHeight: 180, maxHeight: 320, borderRadius: RADII.md, borderWidth: 1, padding: 12, fontSize: 12 },
+  modalActions: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 4 },
+  modalButton: { minHeight: 48, minWidth: 92, paddingHorizontal: 16, borderRadius: RADII.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   aboutBox: {
     marginTop: 28,
     alignItems: "center",

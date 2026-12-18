@@ -7,7 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "oasis",
     "userInterfaceStyle": "automatic",
-    "ios": {},
+    "ios": {
+      "bundleIdentifier": "com.bencodes.oasis"
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#F7F6F2",
@@ -32,7 +34,14 @@
           "imageWidth": 140
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "oasis-reminders",
+          "color": "#175EA8"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

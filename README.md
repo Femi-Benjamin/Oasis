@@ -10,7 +10,7 @@ OASIS is an offline-first personal nutrition and wellness tracking application b
   - **Diary**: Daily Food Diary grouped by Breakfast, Lunch, Dinner, and Snacks with date navigation, plus an All History view with search, category filters, and confirmed Clear All.
   - **Add Meal**: Validated meal logging with decimal support, date presets, optional notes, reusable meal templates, and favourites.
   - **Insights**: 7-day and 30-day calorie trend bar charts, average daily macros, goal completion rate, logging streaks, and most frequently logged meals derived from stored records.
-  - **Profile**: Display name, appearance mode, metric/imperial water units, configurable calorie/macro/water goals, managed meal reminders, and JSON data backup export.
+  - **Profile**: Display name, appearance mode, metric/imperial water units, configurable calorie/macro/water goals, managed meal reminders, configurable hydration quiet hours, and versioned JSON backup export/restore.
 - **Managed Notifications**: Tracks and cancels only OASIS-managed reminder IDs and verifies scheduled notification state on load.
 
 ## Project Structure

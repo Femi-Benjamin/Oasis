@@ -100,10 +100,7 @@ export default function InsightsScreen() {
     return peak > 0 ? peak : 2000;
   }, [goals.calories, trendPoints]);
 
-  const chartPoints = useMemo(
-    () => (range === 7 ? trendPoints : trendPoints.slice(-14)),
-    [range, trendPoints],
-  );
+  const chartPoints = trendPoints;
 
   return (
     <ScrollView
@@ -278,7 +275,7 @@ export default function InsightsScreen() {
           >
             <View style={styles.chartHeader}>
               <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-                Calorie Trend ({range === 7 ? "Last 7 Days" : "Last 14 Days"})
+                Calorie Trend ({range === 7 ? "Last 7 Days" : "Last 30 Days"})
               </Text>
               <Text
                 style={[
@@ -290,7 +287,7 @@ export default function InsightsScreen() {
               </Text>
             </View>
 
-            <View style={styles.barArea}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.barArea}>
               {chartPoints.map((point) => {
                 const heightPct = Math.max(
                   4,
@@ -300,11 +297,11 @@ export default function InsightsScreen() {
                   point.mealCount === 0
                     ? theme.colors.surfaceSecondary
                     : point.totals.calories > goals.calories * 1.15
-                      ? theme.colors.accent
+                      ? theme.colors.overTarget
                       : theme.colors.highlight;
 
                 return (
-                  <View key={point.dateKey} style={styles.barCol}>
+                  <View key={point.dateKey} style={[styles.barCol, range === 30 && styles.monthBarCol]}>
                     <View style={styles.barTrack}>
                       <View
                         style={[
@@ -323,12 +320,12 @@ export default function InsightsScreen() {
                       ]}
                       numberOfLines={1}
                     >
-                      {point.label}
+                      {range === 30 && new Date(point.dateKey).getDate() % 5 !== 1 ? "" : point.label}
                     </Text>
                   </View>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
 
           <View
@@ -558,6 +555,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     height: "100%",
   },
+  monthBarCol: { flex: 0, width: 24 },
   barTrack: {
     flex: 1,
     width: "100%",

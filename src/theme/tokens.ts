@@ -9,11 +9,11 @@ export const PALETTE = {
   cottonTan: "#8D795B",
   cottonCream: "#F0E6D1",
   charcoal: "#1B1E28",
-  slateGrey: "#6B7280",
+  slateGrey: "#555B66",
   silverGrey: "#9CA3AF",
   dangerLight: "#D14343",
   dangerDark: "#F87171",
-  waterLight: "#3A86FF",
+  waterLight: "#175EA8",
   waterDark: "#60A5FA",
 } as const;
 
@@ -29,6 +29,7 @@ export type AppTheme = {
     highlight: string;
     onHighlight: string;
     accent: string;
+    overTarget: string;
     text: string;
     textSecondary: string;
     border: string;
@@ -56,17 +57,18 @@ export const LIGHT_THEME: AppTheme = {
     highlight: PALETTE.cottonTan,
     onHighlight: PALETTE.pureWhite,
     accent: PALETTE.cottonTan,
+    overTarget: "#B54708",
     text: PALETTE.charcoal,
     textSecondary: PALETTE.slateGrey,
     border: "#E2DFD5",
     tabBar: PALETTE.pureWhite,
     tabBarBorder: "#E5E2D9",
     danger: PALETTE.dangerLight,
-    success: PALETTE.waterLight,
+    success: "#187044",
     water: PALETTE.waterLight,
-    calories: PALETTE.cottonTan,
+    calories: "#B5473C",
     protein: PALETTE.deepIndigo,
-    carbs: PALETTE.cottonTan,
+    carbs: "#087F8C",
     fat: "#8B5CF6",
   },
 };
@@ -83,17 +85,18 @@ export const DARK_THEME: AppTheme = {
     highlight: PALETTE.cottonCream,
     onHighlight: PALETTE.obsidian,
     accent: PALETTE.cottonCream,
+    overTarget: "#FFB454",
     text: "#F3F4F6",
     textSecondary: PALETTE.silverGrey,
     border: "#2C344A",
     tabBar: "#0E1118",
     tabBarBorder: "#22283A",
     danger: PALETTE.dangerDark,
-    success: PALETTE.waterDark,
+    success: "#55C98A",
     water: PALETTE.waterDark,
-    calories: PALETTE.cottonCream,
+    calories: "#FF8A78",
     protein: "#818CF8",
-    carbs: PALETTE.cottonCream,
+    carbs: "#4DD0D0",
     fat: "#C084FC",
   },
 };

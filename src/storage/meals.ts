@@ -61,6 +61,7 @@ function extractTimestampFromLegacyId(id: string): string | null {
 
 function migrateMealRecord(
   raw: unknown,
+  index: number,
 ): { meal: Meal; migrated: boolean } | null {
   if (typeof raw !== "object" || raw === null) {
     return null;
@@ -86,7 +87,10 @@ function migrateMealRecord(
   if (typeof record.id === "string" && record.id.trim().length > 0) {
     id = record.id;
   } else {
-    id = generateMealId();
+    const seed = `${index}:${record.name}:${record.calories}:${record.protein}:${record.carbs}:${record.fat}`;
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
+    id = `legacy-${(hash >>> 0).toString(36)}`;
     migrated = true;
   }
 
@@ -110,17 +114,6 @@ function migrateMealRecord(
     migrated = true;
   }
 
-  let mealDate: string;
-  if (
-    typeof record.mealDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(record.mealDate)
-  ) {
-    mealDate = record.mealDate;
-  } else {
-    mealDate = getLocalDateKey(createdAt);
-    migrated = true;
-  }
-
   const notes =
     typeof record.notes === "string" && record.notes.trim()
       ? record.notes.trim().slice(0, NUTRITION_LIMITS.maxNotesLength)
@@ -140,7 +133,6 @@ function migrateMealRecord(
       category,
       createdAt,
       updatedAt,
-      mealDate,
       notes,
       isFavorite,
     },
@@ -186,7 +178,7 @@ function validateMealValues(input: {
   }
 }
 
-async function readAndMigrateMealsUnsafe(): Promise<Meal[]> {
+async function readAndMigrateMealsUnsafe(options: { forWrite?: boolean } = {}): Promise<Meal[]> {
   const storedMeals = await AsyncStorage.getItem(MEALS_STORAGE_KEY);
   if (storedMeals === null) {
     return [];
@@ -196,12 +188,14 @@ async function readAndMigrateMealsUnsafe(): Promise<Meal[]> {
   try {
     parsed = JSON.parse(storedMeals);
   } catch {
-    console.warn("Stored meal data could not be parsed as JSON.");
+    console.error("Stored meal data is unreadable; original data was preserved.");
+    if (options.forWrite) throw new Error("Stored meal data is unreadable and was preserved. Repair or export it before changing meals.");
     return [];
   }
 
   if (!Array.isArray(parsed)) {
-    console.warn("Stored meal data is not an array.");
+    console.error("Stored meal data has an invalid format; original data was preserved.");
+    if (options.forWrite) throw new Error("Stored meal data has an invalid format and was preserved.");
     return [];
   }
 
@@ -209,8 +203,8 @@ async function readAndMigrateMealsUnsafe(): Promise<Meal[]> {
   let needsPersistence = false;
   let skippedCount = 0;
 
-  for (const item of parsed) {
-    const result = migrateMealRecord(item);
+  for (const [index, item] of parsed.entries()) {
+    const result = migrateMealRecord(item, index);
     if (!result) {
       skippedCount += 1;
       continue;
@@ -222,9 +216,8 @@ async function readAndMigrateMealsUnsafe(): Promise<Meal[]> {
   }
 
   if (skippedCount > 0) {
-    console.warn(
-      `Skipped ${skippedCount} malformed meal record(s) during load.`,
-    );
+    console.warn(`Found ${skippedCount} malformed meal record(s); original data preserved.`);
+    if (options.forWrite) throw new Error(`Cannot change meals: ${skippedCount} malformed stored record(s) were preserved.`);
   }
 
   if (needsPersistence && skippedCount === 0) {
@@ -279,7 +272,7 @@ export async function addMeal(input: CreateMealInput): Promise<Meal> {
   validateMealValues(input);
 
   return runSerialized(async () => {
-    const meals = await readAndMigrateMealsUnsafe();
+    const meals = await readAndMigrateMealsUnsafe({ forWrite: true });
     const nowIso = parseIsoTimestamp(input.createdAt) ?? new Date().toISOString();
     const trimmedNotes = input.notes?.trim();
 
@@ -293,7 +286,6 @@ export async function addMeal(input: CreateMealInput): Promise<Meal> {
       category: input.category,
       createdAt: nowIso,
       updatedAt: nowIso,
-      mealDate: getLocalDateKey(nowIso),
       notes: trimmedNotes
         ? trimmedNotes.slice(0, NUTRITION_LIMITS.maxNotesLength)
         : undefined,
@@ -311,7 +303,7 @@ export async function updateMeal(
   updates: UpdateMealInput,
 ): Promise<Meal> {
   return runSerialized(async () => {
-    const meals = await readAndMigrateMealsUnsafe();
+    const meals = await readAndMigrateMealsUnsafe({ forWrite: true });
     const index = meals.findIndex((meal) => meal.id === id);
     if (index === -1) {
       throw new Error("Meal not found.");
@@ -352,7 +344,6 @@ export async function updateMeal(
       fat: roundNutritionValue(merged.fat),
       category: merged.category,
       createdAt: nextCreatedAt,
-      mealDate: getLocalDateKey(nextCreatedAt),
       updatedAt: new Date().toISOString(),
       notes: nextNotes,
       isFavorite:
@@ -399,7 +390,7 @@ export async function duplicateMeal(
 
 export async function deleteMeal(id: string): Promise<boolean> {
   return runSerialized(async () => {
-    const meals = await readAndMigrateMealsUnsafe();
+    const meals = await readAndMigrateMealsUnsafe({ forWrite: true });
     const filtered = meals.filter((meal) => meal.id !== id);
     if (filtered.length === meals.length) {
       return false;

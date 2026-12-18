@@ -10,7 +10,6 @@ export type Meal = {
   category: MealCategory;
   createdAt: string;
   updatedAt: string;
-  mealDate: string;
   notes?: string;
   isFavorite?: boolean;
 };

@@ -27,7 +27,6 @@ function makeMeal(overrides: Partial<Meal> = {}): Meal {
     category: overrides.category ?? "lunch",
     createdAt: overrides.createdAt ?? new Date(2026, 11, 15, 12, 0, 0).toISOString(),
     updatedAt: overrides.updatedAt ?? new Date(2026, 11, 15, 12, 0, 0).toISOString(),
-    mealDate: overrides.mealDate ?? "2026-12-15",
   };
 }
 
@@ -208,5 +207,26 @@ describe("Input validation and sanitization", () => {
       fat: "70",
     });
     assert.equal(valid.valid, true);
+  });
+});
+
+describe("Locale aware numeric entry", () => {
+  it("preserves comma decimals and accepts leading or trailing decimal input", () => {
+    assert.equal(sanitizeNumericInput("1,5"), "1.5");
+    assert.equal(parseNutritionNumber("1,5"), 1.5);
+    assert.equal(parseNutritionNumber("1٫5", "ar-EG"), 1.5);
+    assert.equal(sanitizeNumericInput("1٫5", "ar-EG"), "1.5");
+    assert.equal(parseNutritionNumber(sanitizeNumericInput("1,5")), 1.5);
+    assert.equal(parseNutritionNumber(".5"), 0.5);
+    assert.equal(parseNutritionNumber("5."), 5);
+    assert.equal(parseNutritionNumber("1.2.3"), null);
+  });
+});
+
+describe("Meal note clearing validation", () => {
+  it("keeps an intentional blank note as an update value", () => {
+    const result = validateMealFormInput({ name: "Soup", calories: "100", protein: "1", carbs: "2", fat: "1", category: "lunch", notes: "" });
+    assert.equal(result.valid, true);
+    if (result.valid) assert.equal(result.data.notes, "");
   });
 });

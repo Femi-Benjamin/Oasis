@@ -55,9 +55,17 @@ export async function getUserPreferences(): Promise<UserPreferences> {
   }
 }
 
+let preferencesQueue: Promise<void> = Promise.resolve();
+
 export async function saveUserPreferences(
   updates: Partial<UserPreferences>,
 ): Promise<UserPreferences> {
+  const operation = preferencesQueue.then(() => savePreferencesUnsafe(updates));
+  preferencesQueue = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
+async function savePreferencesUnsafe(updates: Partial<UserPreferences>): Promise<UserPreferences> {
   const current = await getUserPreferences();
   const next: UserPreferences = {
     userName:

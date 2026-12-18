@@ -48,6 +48,10 @@ export function __getScheduledSnapshot(): ScheduledItem[] {
   return Array.from(scheduled.values());
 }
 
+export const AndroidImportance = { DEFAULT: 3 } as const;
+
+export async function setNotificationChannelAsync(): Promise<void> {}
+
 export function setNotificationHandler(): void {}
 
 export async function getPermissionsAsync(): Promise<{

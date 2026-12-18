@@ -22,6 +22,8 @@ import {
   cancelWaterReminders,
   getVerifiedReminderState,
   getVerifiedWaterReminderState,
+  getWaterReminderHours,
+  saveWaterReminderHours,
   requestPermissions,
   refreshOutdatedReminderBranding,
   scheduleMealReminders,
@@ -91,9 +93,9 @@ describe("Managed meal notifications", () => {
 
     // Switching to hourly replaces only water reminders, keeping meal reminders intact
     const hourlyIds = await scheduleWaterReminders("hourly");
-    assert.equal(hourlyIds.length, 1);
+    assert.equal(hourlyIds.length, 12);
     assert.equal(await getVerifiedWaterReminderState(), "hourly");
-    assert.equal(__getScheduledSnapshot().length, 3);
+    assert.equal(__getScheduledSnapshot().length, 14);
     assert.equal(await getVerifiedReminderState(), true);
 
     // Cancelling water reminders leaves meal reminders intact
@@ -107,23 +109,22 @@ describe("Managed meal notifications", () => {
     await scheduleMealReminders();
     const ids = await scheduleWaterReminders("half-hourly");
 
-    assert.equal(ids.length, 1);
+    assert.equal(ids.length, 24);
     assert.equal(await getVerifiedWaterReminderState(), "half-hourly");
 
     const waterReminder = __getScheduledSnapshot().find(
       (item) => item.identifier === ids[0],
     );
-    assert.deepEqual(waterReminder?.trigger, {
-      type: "timeInterval",
-      seconds: 1800,
-      repeats: true,
-    });
+    assert.deepEqual(waterReminder?.trigger, { type: "daily", hour: 9, minute: 0, channelId: "oasis-reminders" });
     assert.equal(
       waterReminder?.content.data?.frequency,
       "half-hourly",
     );
     assert.equal(waterReminder?.content.title, "OASIS Hydration");
-    assert.equal(__getScheduledSnapshot().length, 3);
+    assert.equal(__getScheduledSnapshot().length, 26);
+    const waterSchedules = __getScheduledSnapshot().filter((item) => item.content.data?.source === MACROZONE_WATER_REMINDER_SOURCE);
+    assert.equal(waterSchedules.length, 24);
+    assert.ok(waterSchedules.every((item) => { const trigger = item.trigger as { hour: number; minute: number }; return trigger.hour >= 9 && trigger.hour < 21; }));
     assert.equal(await getVerifiedReminderState(), true);
   });
 
@@ -156,14 +157,14 @@ describe("Managed meal notifications", () => {
     await refreshOutdatedReminderBranding();
 
     const refreshed = __getScheduledSnapshot();
-    assert.equal(refreshed.length, 3);
+    assert.equal(refreshed.length, 14);
     assert.equal(
       refreshed.filter((item) => item.content.title === "OASIS").length,
       2,
     );
     assert.equal(
       refreshed.filter((item) => item.content.title === "OASIS Hydration").length,
-      1,
+      12,
     );
     assert.equal(await getVerifiedReminderState(), true);
     assert.equal(await getVerifiedWaterReminderState(), "hourly");
@@ -176,5 +177,34 @@ describe("Managed meal notifications", () => {
       /Simulated scheduling failure/,
     );
     assert.equal(await getVerifiedWaterReminderState(), "off");
+  });
+});
+
+describe("Water reminder quiet hours", () => {
+  beforeEach(() => { __resetAsyncStorage(); __resetNotificationsMock(); });
+  it("persists user hours and schedules hourly reminders only in that window", async () => {
+    const hours = { startHour: 8, endHour: 18 };
+    await saveWaterReminderHours(hours);
+    assert.deepEqual(await getWaterReminderHours(), hours);
+    const ids = await scheduleWaterReminders("hourly", hours);
+    assert.equal(ids.length, 10);
+    const entries = __getScheduledSnapshot();
+    assert.ok(entries.every((item) => { const trigger = item.trigger as { hour: number }; return trigger.hour >= 8 && trigger.hour < 18; }));
+  });
+  it("rejects windows that cross overnight or are longer than the notification cap", async () => {
+    await assert.rejects(() => saveWaterReminderHours({ startHour: 20, endHour: 7 }), /hours/i);
+    await assert.rejects(() => scheduleWaterReminders("half-hourly", { startHour: 6, endHour: 23 }), /hours/i);
+  });
+});
+
+describe("Water reminder preference reconciliation", () => {
+  beforeEach(() => { __resetAsyncStorage(); __resetNotificationsMock(); });
+  it("rebuilds stale or partial schedules from saved mode and quiet hours", async () => {
+    __seedAsyncStorage({ [WATER_REMINDER_MODE_KEY]: "hourly", [WATER_REMINDER_IDS_KEY]: JSON.stringify(["old-water"]) });
+    __seedScheduledNotification({ identifier: "old-water", content: { title: "OASIS Hydration", body: "old", data: { source: MACROZONE_WATER_REMINDER_SOURCE, frequency: "hourly" } }, trigger: { type: "timeInterval", seconds: 3600, repeats: true } });
+    assert.equal(await getVerifiedWaterReminderState(), "hourly");
+    const refreshed = __getScheduledSnapshot();
+    assert.equal(refreshed.length, 12);
+    assert.ok(refreshed.every((item) => (item.trigger as { type: string }).type === "daily"));
   });
 });

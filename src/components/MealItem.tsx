@@ -71,7 +71,7 @@ function MealItemComponent({
 
   const handleDuplicate = async () => {
     try {
-      await duplicateMeal(meal.id);
+      await duplicateMeal(meal.id, new Date(meal.createdAt));
       triggerSuccessHaptic();
       onChange();
     } catch {
@@ -90,7 +90,7 @@ function MealItemComponent({
   const timeLabel = formatMealTime(meal.createdAt);
 
   return (
-    <TouchableOpacity
+    <View
       style={[
         styles.container,
         {
@@ -98,13 +98,15 @@ function MealItemComponent({
           borderColor: theme.colors.border,
         },
       ]}
-      onPress={handleEdit}
-      onLongPress={confirmDelete}
-      accessibilityRole="button"
-      accessibilityLabel={`${meal.name}, ${MEAL_CATEGORY_LABELS[meal.category]}, ${formatNumber(meal.calories)} calories`}
-      accessibilityHint="Tap to edit or long press to delete"
     >
-      <View style={styles.content}>
+      <TouchableOpacity
+        style={styles.content}
+        onPress={handleEdit}
+        onLongPress={confirmDelete}
+        accessibilityRole="button"
+        accessibilityLabel={`${meal.name}, ${MEAL_CATEGORY_LABELS[meal.category]}, ${formatNumber(meal.calories)} calories`}
+        accessibilityHint="Tap to edit or long press to delete"
+      >
         <View style={styles.topRow}>
           <Text
             style={[styles.name, { color: theme.colors.text }]}
@@ -142,7 +144,7 @@ function MealItemComponent({
             {meal.notes}
           </Text>
         ) : null}
-      </View>
+      </TouchableOpacity>
 
       <View style={styles.actions}>
         <TouchableOpacity
@@ -193,7 +195,7 @@ function MealItemComponent({
           />
         </TouchableOpacity>
       </View>
-    </TouchableOpacity>
+    </View>
   );
 }
 
@@ -248,6 +250,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   iconButton: {
-    padding: 5,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

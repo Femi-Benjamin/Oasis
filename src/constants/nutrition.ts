@@ -36,9 +36,3 @@ export const NUTRITION_LIMITS = {
   maxWaterEntryMl: 5000,
 } as const;
 
-export const MACRO_COLORS = {
-  calories: "#ff6b6b",
-  protein: "#4ecdc4",
-  carbs: "#ffd93d",
-  fat: "#6bcb77",
-} as const;
