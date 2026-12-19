@@ -89,12 +89,15 @@ export default function HomeScreen() {
     }, [loadDashboardData]),
   );
 
+  const shownDateKey = getLocalDateKey(currentDate);
+
   useEffect(() => {
     const checkRollover = () => {
-      const now = new Date();
-      setCurrentDate((prev) =>
-        getLocalDateKey(prev) === getLocalDateKey(now) ? prev : now,
-      );
+      // On a new local day, reload so water entries and meals match the new
+      // date instead of keeping yesterday's data under today's header.
+      if (shownDateKey !== getLocalDateKey(new Date())) {
+        void loadDashboardData();
+      }
     };
 
     const subscription = AppState.addEventListener("change", (state) => {
@@ -108,7 +111,7 @@ export default function HomeScreen() {
       subscription.remove();
       clearInterval(interval);
     };
-  }, []);
+  }, [loadDashboardData, shownDateKey]);
 
   const todaySummary = useMemo(
     () => calculateDailySummary(meals, currentDate),
@@ -120,9 +123,14 @@ export default function HomeScreen() {
     [meals, currentDate],
   );
 
+  const todayWaterEntries = useMemo(() => {
+    const key = getLocalDateKey(currentDate);
+    return waterEntries.filter((item) => item.dateKey === key);
+  }, [waterEntries, currentDate]);
+
   const todayWaterMl = useMemo(
-    () => waterEntries.reduce((sum, item) => sum + item.amountMl, 0),
-    [waterEntries],
+    () => todayWaterEntries.reduce((sum, item) => sum + item.amountMl, 0),
+    [todayWaterEntries],
   );
 
   const insights = useMemo(
@@ -158,7 +166,7 @@ export default function HomeScreen() {
   };
 
   const handleUndoWater = async () => {
-    const latest = waterEntries[0];
+    const latest = todayWaterEntries[0];
     if (!latest) return;
     try {
       await deleteWaterEntry(latest.id);
@@ -304,7 +312,7 @@ export default function HomeScreen() {
             unitSystem={preferences.unitSystem}
             onAddWater={handleAddWater}
             onUndoLast={handleUndoWater}
-            canUndo={waterEntries.length > 0}
+            canUndo={todayWaterEntries.length > 0}
           />
 
           {insights.length > 0 ? (

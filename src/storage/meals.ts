@@ -189,7 +189,7 @@ async function readAndMigrateMealsUnsafe(options: { forWrite?: boolean } = {}): 
     parsed = JSON.parse(storedMeals);
   } catch {
     console.error("Stored meal data is unreadable; original data was preserved.");
-    if (options.forWrite) throw new Error("Stored meal data is unreadable and was preserved. Repair or export it before changing meals.");
+    if (options.forWrite) throw new Error("Stored meal data is unreadable and was preserved. Open Profile and choose Repair Stored Meals before changing meals.");
     return [];
   }
 
@@ -217,7 +217,7 @@ async function readAndMigrateMealsUnsafe(options: { forWrite?: boolean } = {}): 
 
   if (skippedCount > 0) {
     console.warn(`Found ${skippedCount} malformed meal record(s); original data preserved.`);
-    if (options.forWrite) throw new Error(`Cannot change meals: ${skippedCount} malformed stored record(s) were preserved.`);
+    if (options.forWrite) throw new Error(`Cannot change meals: ${skippedCount} malformed stored record(s) were preserved. Open Profile and choose Repair Stored Meals.`);
   }
 
   if (needsPersistence && skippedCount === 0) {
@@ -403,5 +403,79 @@ export async function deleteMeal(id: string): Promise<boolean> {
 export async function clearAllMeals(): Promise<void> {
   return runSerialized(async () => {
     await AsyncStorage.removeItem(MEALS_STORAGE_KEY);
+  });
+}
+
+export const MEALS_QUARANTINE_KEY_PREFIX = "macrozone_meals_quarantine_";
+
+export type StoredMealsStatus = {
+  state: "empty" | "ok" | "malformed" | "unreadable";
+  validCount: number;
+  malformedCount: number;
+};
+
+/** Read-only check of what is actually stored, without touching it. */
+export async function inspectStoredMeals(): Promise<StoredMealsStatus> {
+  return runSerialized(async () => {
+    const raw = await AsyncStorage.getItem(MEALS_STORAGE_KEY);
+    if (raw === null) return { state: "empty", validCount: 0, malformedCount: 0 };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { state: "unreadable", validCount: 0, malformedCount: 0 };
+    }
+    if (!Array.isArray(parsed)) {
+      return { state: "unreadable", validCount: 0, malformedCount: 0 };
+    }
+    let validCount = 0;
+    let malformedCount = 0;
+    for (const [index, item] of parsed.entries()) {
+      if (migrateMealRecord(item, index)) validCount += 1;
+      else malformedCount += 1;
+    }
+    return {
+      state: malformedCount > 0 ? "malformed" : "ok",
+      validCount,
+      malformedCount,
+    };
+  });
+}
+
+/**
+ * Keeps the readable meals and discards the rest. The original stored text is
+ * first copied to a separate quarantine key so nothing is lost silently.
+ */
+export async function repairStoredMeals(): Promise<{
+  kept: number;
+  discarded: number;
+  unreadable: boolean;
+}> {
+  return runSerialized(async () => {
+    const raw = await AsyncStorage.getItem(MEALS_STORAGE_KEY);
+    if (raw === null) return { kept: 0, discarded: 0, unreadable: false };
+
+    await AsyncStorage.setItem(`${MEALS_QUARANTINE_KEY_PREFIX}${Date.now()}`, raw);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    if (!Array.isArray(parsed)) {
+      await AsyncStorage.removeItem(MEALS_STORAGE_KEY);
+      return { kept: 0, discarded: 0, unreadable: true };
+    }
+
+    const kept: Meal[] = [];
+    let discarded = 0;
+    for (const [index, item] of parsed.entries()) {
+      const result = migrateMealRecord(item, index);
+      if (result) kept.push(result.meal);
+      else discarded += 1;
+    }
+    await AsyncStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(kept));
+    return { kept: kept.length, discarded, unreadable: false };
   });
 }

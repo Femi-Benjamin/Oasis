@@ -204,17 +204,24 @@ export default function MealForm({
     try {
       await onSubmit(validation.data);
 
+      // The meal is already saved at this point. A template failure must not
+      // surface as a save error, or a retry would duplicate the meal.
+      let templateFailed = false;
       if (mode === "create" && saveAsTemplate) {
-        const createdTpl = await saveMealTemplate({
-          name: validation.data.name,
-          calories: validation.data.calories,
-          protein: validation.data.protein,
-          carbs: validation.data.carbs,
-          fat: validation.data.fat,
-          category: validation.data.category,
-          notes: validation.data.notes,
-        });
-        setTemplates((prev) => [createdTpl, ...prev].slice(0, 6));
+        try {
+          const createdTpl = await saveMealTemplate({
+            name: validation.data.name,
+            calories: validation.data.calories,
+            protein: validation.data.protein,
+            carbs: validation.data.carbs,
+            fat: validation.data.fat,
+            category: validation.data.category,
+            notes: validation.data.notes,
+          });
+          setTemplates((prev) => [createdTpl, ...prev].slice(0, 6));
+        } catch {
+          templateFailed = true;
+        }
       }
 
       triggerSuccessHaptic();
@@ -230,7 +237,11 @@ export default function MealForm({
         setIsFavorite(false);
         setSaveAsTemplate(false);
         setDayPreset("today");
-        setSuccessMessage("Meal added successfully!");
+        setSuccessMessage(
+          templateFailed
+            ? "Meal added, but the template could not be saved."
+            : "Meal added successfully!",
+        );
       } else {
         setSuccessMessage("Meal updated successfully!");
       }

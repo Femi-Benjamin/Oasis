@@ -47,6 +47,14 @@ export function sanitizeNumericInput(raw: string, locale?: string): string {
     if ((character >= "0" && character <= "9") || character === "." || character === "," || character === localSeparator) cleaned += character;
   }
   if (localSeparator !== "." && localSeparator !== ",") cleaned = cleaned.replace(localSeparator, ".");
+  // When both marks appear ("1.234,5" or "1,234.5") the last one is the decimal
+  // mark and the other is a thousands separator, which is dropped.
+  const lastDot = cleaned.lastIndexOf(".");
+  const lastComma = cleaned.lastIndexOf(",");
+  if (lastDot !== -1 && lastComma !== -1) {
+    const decimalAt = Math.max(lastDot, lastComma);
+    cleaned = cleaned.slice(0, decimalAt).replace(/[.,]/g, "") + "." + cleaned.slice(decimalAt + 1);
+  }
   cleaned = cleaned.replace(",", ".").replace(/,/g, "");
   const parts = cleaned.split(".");
   if (parts.length <= 2) return cleaned;
@@ -63,8 +71,9 @@ export function parseNutritionNumber(raw: string, locale?: string): number | nul
   const localSeparator = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
   const separators = [".", ",", ...(localSeparator !== "." && localSeparator !== "," ? [localSeparator] : [])];
   const found = separators.filter((separator) => value.includes(separator));
-  if (found.length > 1 || (found[0] && value.indexOf(found[0]) !== value.lastIndexOf(found[0]))) return null;
-  const trimmed = found[0] ? value.replace(found[0], ".") : value;
+  const bothMarks = value.includes(".") && value.includes(",");
+  if (!bothMarks && (found.length > 1 || (found[0] && value.indexOf(found[0]) !== value.lastIndexOf(found[0])))) return null;
+  const trimmed = bothMarks ? sanitizeNumericInput(value, locale) : found[0] ? value.replace(found[0], ".") : value;
   // Reject partial or malformed formats like ".", "-5", "1e5", "12a".
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null;
   const parsed = Number(trimmed);

@@ -71,6 +71,25 @@ export async function saveMealTemplate(input: {
     throw new Error("Template name cannot be empty.");
   }
 
+  if (!isValidMealCategory(input.category)) {
+    throw new Error("Template category is invalid.");
+  }
+  for (const [label, value, max] of [
+    ["calories", input.calories, NUTRITION_LIMITS.maxCalories],
+    ["protein", input.protein, NUTRITION_LIMITS.maxMacroGrams],
+    ["carbs", input.carbs, NUTRITION_LIMITS.maxMacroGrams],
+    ["fat", input.fat, NUTRITION_LIMITS.maxMacroGrams],
+  ] as const) {
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > max
+    ) {
+      throw new Error(`Template ${label} must be a non-negative number.`);
+    }
+  }
+
   return runTemplateSerialized(async () => {
     const existing = await readTemplatesUnsafe();
     const template: MealTemplate = {

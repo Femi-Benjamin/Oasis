@@ -67,10 +67,11 @@ export async function addWaterEntry(
   amountMl: number,
   date: Date = new Date(),
 ): Promise<WaterEntry> {
+  const roundedMl = Math.round(amountMl);
   if (
     !Number.isFinite(amountMl) ||
-    amountMl <= 0 ||
-    amountMl > NUTRITION_LIMITS.maxWaterEntryMl
+    roundedMl <= 0 ||
+    roundedMl > NUTRITION_LIMITS.maxWaterEntryMl
   ) {
     throw new Error("Water amount must be a positive number.");
   }
@@ -80,7 +81,7 @@ export async function addWaterEntry(
     const createdAt = date.toISOString();
     const entry: WaterEntry = {
       id: `water-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      amountMl: Math.round(amountMl),
+      amountMl: roundedMl,
       createdAt,
       dateKey: getLocalDateKey(date),
     };
