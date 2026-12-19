@@ -10,7 +10,7 @@ import {
   resetNutritionGoals,
   saveNutritionGoals,
 } from "@/storage/goals";
-import { clearAllMeals, getMeals } from "@/storage/meals";
+import { clearAllMeals, getMeals, inspectStoredMeals, repairStoredMeals, type StoredMealsStatus } from "@/storage/meals";
 import { getMealTemplates } from "@/storage/templates";
 import { getUserPreferences } from "@/storage/preferences";
 import { clearAllWaterEntries, getWaterEntries } from "@/storage/water";
@@ -51,6 +51,7 @@ export default function ProfileScreen() {
   const [restoreVisible, setRestoreVisible] = useState(false);
   const [backupText, setBackupText] = useState("");
   const [restoreBusy, setRestoreBusy] = useState(false);
+  const [mealStatus, setMealStatus] = useState<StoredMealsStatus | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -94,8 +95,31 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleExportBackup = async () => {
-    triggerSelectionHaptic();
+  const refreshMealStatus = useCallback(async () => {
+    try { setMealStatus(await inspectStoredMeals()); } catch { setMealStatus(null); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void refreshMealStatus(); }, [refreshMealStatus]));
+
+  const handleRepairMeals = () => {
+    Alert.alert(
+      "Repair Stored Meals?",
+      "Readable meals are kept. Unreadable records are removed from the app, and a copy of the original data is kept on this device first.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Repair", style: "destructive", onPress: async () => {
+          try {
+            const result = await repairStoredMeals();
+            await refreshMealStatus();
+            triggerSuccessHaptic();
+            Alert.alert("Repair Complete", result.unreadable ? "Stored meal data could not be read and was set aside. You can log meals again." : `Kept ${result.kept} meal(s). Removed ${result.discarded} unreadable record(s).`);
+          } catch { Alert.alert("Repair Failed", "Could not repair stored meals. Your data was not changed."); }
+        } },
+      ],
+    );
+  };
+
+  const exportBackup = async () => {
     try {
       const [meals, water, currentGoals] = await Promise.all([
         getMeals(),
@@ -125,6 +149,29 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleExportBackup = async () => {
+    triggerSelectionHaptic();
+    try {
+      const status = await inspectStoredMeals();
+      if (status.state === "unreadable") {
+        // Exporting now would produce a backup with no meals, which looks complete but is not.
+        Alert.alert("Export Blocked", "Stored meal data is unreadable, so a backup would be missing all meals. Use Repair Stored Meals first.");
+        return;
+      }
+      if (status.state === "malformed") {
+        Alert.alert("Some Meals Can't Be Exported", `${status.malformedCount} stored meal record(s) are unreadable and would be left out of the backup.`, [
+          { text: "Cancel", style: "cancel" },
+          { text: "Export Readable Meals", onPress: () => { void exportBackup(); } },
+        ]);
+        return;
+      }
+    } catch {
+      Alert.alert("Export Failed", "Could not check your stored meals.");
+      return;
+    }
+    await exportBackup();
+  };
+
   const handlePasteBackup = async () => {
     try {
       const text = await Clipboard.getStringAsync();
@@ -139,13 +186,13 @@ export default function ProfileScreen() {
       { text: "Restore Backup", style: "destructive", onPress: async () => {
         setRestoreBusy(true);
         try {
-          const restored = await restoreOasisBackup(backupText);
-          await updatePreferences(restored.userPreferences);
+          const { backup: restored, warnings } = await restoreOasisBackup(backupText);
+          if (restored.userPreferences) await updatePreferences(restored.userPreferences);
           setGoals(restored.goals);
           setRestoreVisible(false);
           setBackupText("");
           triggerSuccessHaptic();
-          Alert.alert("Restore Complete", "Backup data and reminder settings were restored.");
+          Alert.alert("Restore Complete", ["Backup data was restored.", ...warnings].join(" "));
         } catch (error) {
           Alert.alert("Restore Failed", error instanceof Error ? error.message : "Could not restore the backup. Existing data was preserved.");
         } finally { setRestoreBusy(false); }
@@ -479,6 +526,19 @@ export default function ProfileScreen() {
         <View
           style={[styles.divider, { backgroundColor: theme.colors.border }]}
         />
+
+        {mealStatus && (mealStatus.state === "malformed" || mealStatus.state === "unreadable") ? (
+          <>
+            <TouchableOpacity style={styles.actionRow} onPress={handleRepairMeals} accessibilityRole="button" accessibilityLabel="Repair stored meals">
+              <View style={styles.iconTitleRow}>
+                <Ionicons name="warning-outline" size={18} color={theme.colors.danger} />
+                <Text style={[styles.fieldTitle, { color: theme.colors.danger }]}>Repair Stored Meals</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+            <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
+          </>
+        ) : null}
 
         <TouchableOpacity style={styles.actionRow} onPress={() => setRestoreVisible(true)} accessibilityRole="button" accessibilityLabel="Restore JSON backup">
           <View style={styles.iconTitleRow}>

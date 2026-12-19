@@ -35,8 +35,10 @@ export default function InsightsScreen() {
   const [goals, setGoals] = useState<NutritionGoals>(DEFAULT_NUTRITION_GOALS);
   const [range, setRange] = useState<WindowRange>(7);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    setError(null);
     try {
       const [loadedMeals, loadedGoals] = await Promise.all([
         getMeals(),
@@ -44,6 +46,8 @@ export default function InsightsScreen() {
       ]);
       setMeals(loadedMeals);
       setGoals(loadedGoals);
+    } catch {
+      setError("Could not load your insights. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -162,6 +166,29 @@ export default function InsightsScreen() {
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
+        </View>
+      ) : error ? (
+        <View style={styles.centered}>
+          <Text style={{ color: theme.colors.danger, textAlign: "center" }}>
+            {error}
+          </Text>
+          <TouchableOpacity
+            onPress={loadData}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading insights"
+            style={{
+              marginTop: 12,
+              minHeight: 44,
+              paddingHorizontal: 18,
+              justifyContent: "center",
+              borderRadius: 12,
+              backgroundColor: theme.colors.primary,
+            }}
+          >
+            <Text style={{ color: theme.colors.onPrimary, fontWeight: "600" }}>
+              Retry
+            </Text>
+          </TouchableOpacity>
         </View>
       ) : meals.length === 0 ? (
         <View
